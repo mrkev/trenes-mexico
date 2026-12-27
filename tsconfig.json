@@ -1,0 +1,7 @@
+{
+  "files": [],
+  "references": [
+    { "path": "./packages/NEW_LIB" },
+    { "path": "./packages/site" }
+  ]
+}
