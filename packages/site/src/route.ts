@@ -60,6 +60,8 @@ export const STATIONS: Station[] = [
   { id: "zapopan", name: "Zapopan", pk: 278235, lon: -103.449942, lat: 20.697632, kind: ST, demand: TERM, build: GROUND, note: { es: "Fin del servicio. La vía sigue 6.5 km más, hacia una futura conexión con Tepic.", en: "End of the service. The track carries on for 6.5 km, towards a future link to Tepic." } },
 ];
 export const TERMINUS = STATIONS[STATIONS.length - 1];
+/** Where the line begins; its station belongs to the Querétaro–Irapuato section. */
+const IRAPUATO = { name: "Irapuato", pk: 0 };
 
 export type Sample = {
   lon: number;
@@ -155,18 +157,25 @@ export const distance = (a: { lon: number; lat: number }, b: { lon: number; lat:
  */
 export class Ride {
   readonly total: number;
-  readonly stops: { station: Station; arrive: number }[] = [];
+  readonly stops: { station: { name: string; pk: number }; arrive: number }[] = [];
+  readonly back: boolean;
   private readonly t: number[] = [0];
   private readonly v: number[] = [];
   private readonly wait: number[] = [];
 
-  constructor(route: Route, express: boolean) {
+  constructor(route: Route, express: boolean, back = false) {
+    this.back = back;
     const end = Math.round(TERMINUS.pk / 100);
+    // Everything below counts 100 m steps from wherever the train sets off.
+    const step = (pk: number) => (back ? end - Math.round(pk / 100) : Math.round(pk / 100));
+    const last = back ? IRAPUATO : TERMINUS;
     const lim = route.raw.speed
       .slice(0, end + 1)
       .map((s, i, all) => Math.min(OPERATING_MAX, s, all[Math.max(0, i - 1)]) / 3.6);
-    const halt = new Map<number, Station>();
-    for (const s of express ? [TERMINUS] : STATIONS) halt.set(Math.round(s.pk / 100), s);
+    if (back) lim.reverse();
+    const halt = new Map<number, { name: string; pk: number }>();
+    if (!express) for (const s of STATIONS) if (step(s.pk) > 0) halt.set(step(s.pk), s);
+    halt.set(end, last);
     lim[0] = 0;
     for (const i of halt.keys()) lim[i] = 0;
     const v = [...lim];
@@ -180,14 +189,15 @@ export class Ride {
       if (st) this.stops.push({ station: st, arrive: this.t[i] });
       this.t[i + 1] = this.t[i] + this.wait[i] + 200 / (v[i] + v[i + 1]);
     }
-    this.stops.push({ station: TERMINUS, arrive: this.t[end] });
+    this.stops.push({ station: last, arrive: this.t[end] });
     this.total = this.t[end];
   }
 
   /** Position (m) and speed (km/h) at a time since departure. */
   state(time: number) {
     const n = this.t.length - 1;
-    if (time >= this.total) return { pk: n * 100, kmh: 0 };
+    const pk = (d: number) => (this.back ? n * 100 - d : d);
+    if (time >= this.total) return { pk: pk(n * 100), kmh: 0 };
     let lo = 0;
     let hi = n;
     while (hi - lo > 1) {
@@ -198,15 +208,26 @@ export class Ride {
     const dt = Math.max(0, time - this.t[lo] - this.wait[lo]);
     const [a, b] = [this.v[lo], this.v[lo + 1]];
     const acc = (b * b - a * a) / 200;
-    return { pk: lo * 100 + a * dt + (acc * dt * dt) / 2, kmh: (a + acc * dt) * 3.6 };
+    return { pk: pk(lo * 100 + a * dt + (acc * dt * dt) / 2), kmh: (a + acc * dt) * 3.6 };
   }
 
   timeAt(pk: number) {
-    const i = Math.min(Math.max(pk / 100, 0), this.t.length - 1);
-    const lo = Math.min(Math.floor(i), this.t.length - 2);
+    const n = this.t.length - 1;
+    const i = Math.min(Math.max(this.back ? n - pk / 100 : pk / 100, 0), n);
+    const lo = Math.min(Math.floor(i), n - 1);
     return this.t[lo] + (this.t[lo + 1] - this.t[lo]) * (i - lo);
   }
 }
+
+export type Rides = Record<"out" | "back", { all: Ride; express: Ride }>;
+
+export const makeRides = (route: Route): Rides => ({
+  out: { all: new Ride(route, false), express: new Ride(route, true) },
+  back: { all: new Ride(route, false, true), express: new Ride(route, true, true) },
+});
+
+export const pickRide = (rides: Rides, s: { back: boolean; express: boolean }) =>
+  rides[s.back ? "back" : "out"][s.express ? "express" : "all"];
 
 export const fmtKm = (pk: number) =>
   `${Math.floor(pk / 1000)}+${String(Math.floor(pk % 1000)).padStart(3, "0")}`;

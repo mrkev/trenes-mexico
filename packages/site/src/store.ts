@@ -22,6 +22,8 @@ export type State = {
   rideTime: number;
   rate: number;
   express: boolean;
+  /** Riding from Zapopan to Irapuato */
+  back: boolean;
   follow: boolean;
   satellite: boolean;
   terrain: boolean;
@@ -45,6 +47,7 @@ let state: State = {
   rideTime: 0,
   rate: 30,
   express: false,
+  back: false,
   follow: true,
   satellite: false,
   terrain: true,

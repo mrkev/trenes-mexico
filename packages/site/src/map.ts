@@ -11,7 +11,7 @@ maplibregl.setWorkerUrl(workerUrl);
 
 const BASE = "https://tiles.openfreemap.org/styles/positron";
 const RED = "#d92b2b";
-export const SPEED_RAMP = ["#9db8f2", "#6d93ea", "#3f6fe0", "#1d4ed8", "#12308a"];
+export const SPEED_RAMP = ["#8fcfa9", "#63b184", "#3d9468", "#17704a", "#0b4029"];
 export const BOUNDS: [[number, number], [number, number]] = [[-103.56, 20.5], [-101.28, 21.16]];
 
 type FC = GeoJSON.FeatureCollection;
@@ -136,7 +136,7 @@ export async function createMap(el: HTMLElement, route: Route, onReady: () => vo
       ["interpolate", ["linear"], ["zoom"], ...stops] as unknown as maplibregl.ExpressionSpecification;
 
     map.addLayer({ id: "sat", type: "raster", source: "sat", layout: { visibility: "none" } }, firstLabel);
-    map.addLayer({ id: "shade", type: "hillshade", source: "dem-shade", paint: { "hillshade-exaggeration": 0.35, "hillshade-shadow-color": "#4a5f70" } }, firstLabel);
+    map.addLayer({ id: "shade", type: "hillshade", source: "dem-shade", paint: { "hillshade-exaggeration": 0.35, "hillshade-shadow-color": "#4c6357" } }, firstLabel);
     map.addLayer({ id: "muni-line", type: "line", source: "ov", filter: k("muni"), paint: { "line-color": "#5b6b7d", "line-width": 1.2, "line-dasharray": [4, 2] } }, firstLabel);
     map.addLayer({ id: "row", type: "line", source: "detail", filter: k("row"), minzoom: 10, paint: { "line-color": "#b8860b", "line-width": w(10, 0.6, 16, 2) } });
     map.addLayer({ id: "row-freight", type: "line", source: "detail", filter: k("row-freight"), minzoom: 9, paint: { "line-color": "#7a5cc0", "line-width": w(9, 0.6, 16, 2) } });
@@ -146,7 +146,7 @@ export async function createMap(el: HTMLElement, route: Route, onReady: () => vo
 
     // The line: white casing, viaduct "rails" either side, then the route itself.
     map.addLayer({ id: "casing", type: "line", source: "ov", filter: k("axis"), layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": "#fff", "line-width": w(6, 6, 14, 12) } });
-    map.addLayer({ id: "viaduct", type: "line", source: "ov", filter: k("viaduct"), maxzoom: 15, paint: { "line-color": "#14213a", "line-width": w(6, 6, 14, 11) } });
+    map.addLayer({ id: "viaduct", type: "line", source: "ov", filter: k("viaduct"), maxzoom: 15, paint: { "line-color": "#12352a", "line-width": w(6, 6, 14, 11) } });
     map.addLayer({ id: "axis", type: "line", source: "ov", filter: k("axis"), layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": RED, "line-width": w(6, 3, 14, 5), "line-opacity": w(15, 1, 16, 0.25) } });
     map.addLayer({ id: "speed", type: "line", source: "ov", filter: k("speed"), paint: { "line-color": ["match", ["get", "c"], 0, SPEED_RAMP[0], 1, SPEED_RAMP[1], 2, SPEED_RAMP[2], 3, SPEED_RAMP[3], SPEED_RAMP[4]], "line-width": w(6, 4, 14, 7) } });
     map.addLayer({ id: "loops", type: "line", source: "extra", filter: k("loop"), paint: { "line-color": "#7a5cc0", "line-width": w(6, 5, 14, 5), "line-gap-width": w(6, 4, 14, 8) } });
@@ -154,23 +154,23 @@ export async function createMap(el: HTMLElement, route: Route, onReady: () => vo
     // Track-level drawing, from the CAD linework in the KMZ.
     map.addLayer({ id: "site", type: "fill", source: "detail", filter: k("site"), paint: { "fill-color": "#7a5cc0", "fill-opacity": 0.25 } });
     map.addLayer({ id: "yard", type: "line", source: "detail", filter: k("yard"), minzoom: 12, paint: { "line-color": "#7a5cc0", "line-width": 1.2 } });
-    map.addLayer({ id: "viaduct-outline", type: "line", source: "detail", filter: k("viaduct-outline"), minzoom: 14, paint: { "line-color": "#14213a", "line-width": 1 } });
-    map.addLayer({ id: "platform", type: "fill", source: "detail", filter: k("platform"), minzoom: 13, paint: { "fill-color": "#ffcf00", "fill-outline-color": "#14213a" } });
-    map.addLayer({ id: "platform-line", type: "line", source: "detail", filter: k("platform-line"), minzoom: 13, paint: { "line-color": "#14213a", "line-width": 1 } });
-    map.addLayer({ id: "track", type: "line", source: "detail", filter: ["in", ["get", "k"], ["literal", ["track", "siding", "switch"]]], minzoom: 14.5, paint: { "line-color": ["match", ["get", "k"], "track", RED, "siding", "#1d4ed8", "#0f8a6b"], "line-width": w(14, 1, 18, 3) } });
+    map.addLayer({ id: "viaduct-outline", type: "line", source: "detail", filter: k("viaduct-outline"), minzoom: 14, paint: { "line-color": "#12352a", "line-width": 1 } });
+    map.addLayer({ id: "platform", type: "fill", source: "detail", filter: k("platform"), minzoom: 13, paint: { "fill-color": "#ffcf00", "fill-outline-color": "#12352a" } });
+    map.addLayer({ id: "platform-line", type: "line", source: "detail", filter: k("platform-line"), minzoom: 13, paint: { "line-color": "#12352a", "line-width": 1 } });
+    map.addLayer({ id: "track", type: "line", source: "detail", filter: ["in", ["get", "k"], ["literal", ["track", "siding", "switch"]]], minzoom: 14.5, paint: { "line-color": ["match", ["get", "k"], "track", RED, "siding", "#12352a", "#b88a00"], "line-width": w(14, 1, 18, 3) } });
 
-    map.addLayer({ id: "pk", type: "circle", source: "ov", filter: k("pk"), minzoom: 9, paint: { "circle-radius": 3, "circle-color": "#fff", "circle-stroke-color": "#14213a", "circle-stroke-width": 1.5 } });
+    map.addLayer({ id: "pk", type: "circle", source: "ov", filter: k("pk"), minzoom: 9, paint: { "circle-radius": 3, "circle-color": "#fff", "circle-stroke-color": "#12352a", "circle-stroke-width": 1.5 } });
     if (glyphs) {
-      map.addLayer({ id: "pk-label", type: "symbol", source: "ov", filter: ["all", k("pk"), ["any", ["get", "major"], [">=", ["zoom"], 10]]] as unknown as maplibregl.FilterSpecification, layout: { "text-field": ["concat", "km ", ["to-string", ["get", "km"]]], "text-font": ["Noto Sans Bold"], "text-size": 11, "text-offset": [0, 1.3] }, paint: { "text-color": "#14213a", "text-halo-color": "#fff", "text-halo-width": 1.6 } });
+      map.addLayer({ id: "pk-label", type: "symbol", source: "ov", filter: ["all", k("pk"), ["any", ["get", "major"], [">=", ["zoom"], 10]]] as unknown as maplibregl.FilterSpecification, layout: { "text-field": ["concat", "km ", ["to-string", ["get", "km"]]], "text-font": ["Noto Sans Bold"], "text-size": 11, "text-offset": [0, 1.3] }, paint: { "text-color": "#12352a", "text-halo-color": "#fff", "text-halo-width": 1.6 } });
       map.addLayer({ id: "muni-label", type: "symbol", source: "ov", filter: k("muni"), layout: { "text-field": ["get", "name"], "text-font": ["Noto Sans Regular"], "text-size": 12 }, paint: { "text-color": "#3b4a5c", "text-halo-color": "#fff", "text-halo-width": 1.6 } });
     }
-    map.addLayer({ id: "crossings", type: "circle", source: "extra", filter: ["in", ["get", "k"], ["literal", ["psv", "pve"]]], paint: { "circle-radius": w(6, 3, 12, 7), "circle-color": ["match", ["get", "k"], "psv", "#ffcf00", "#fff"], "circle-stroke-color": "#14213a", "circle-stroke-width": 1.5 } });
+    map.addLayer({ id: "crossings", type: "circle", source: "extra", filter: ["in", ["get", "k"], ["literal", ["psv", "pve"]]], paint: { "circle-radius": w(6, 3, 12, 7), "circle-color": ["match", ["get", "k"], "psv", "#ffcf00", "#fff"], "circle-stroke-color": "#12352a", "circle-stroke-width": 1.5 } });
 
-    map.addLayer({ id: "spot-line", type: "line", source: "spot", filter: ["==", ["geometry-type"], "LineString"], paint: { "line-color": "#14213a", "line-width": 2, "line-dasharray": [2, 1.5] } });
-    map.addLayer({ id: "spot", type: "circle", source: "spot", filter: ["==", ["geometry-type"], "Point"], paint: { "circle-radius": 7, "circle-color": "#1d4ed8", "circle-stroke-color": "#fff", "circle-stroke-width": 2.5 } });
-    map.addLayer({ id: "cursor", type: "circle", source: "cursor", paint: { "circle-radius": 7, "circle-color": "#ffcf00", "circle-stroke-color": "#14213a", "circle-stroke-width": 2.5 } });
+    map.addLayer({ id: "spot-line", type: "line", source: "spot", filter: ["==", ["geometry-type"], "LineString"], paint: { "line-color": "#12352a", "line-width": 2, "line-dasharray": [2, 1.5] } });
+    map.addLayer({ id: "spot", type: "circle", source: "spot", filter: ["==", ["geometry-type"], "Point"], paint: { "circle-radius": 7, "circle-color": "#0f6b45", "circle-stroke-color": "#fff", "circle-stroke-width": 2.5 } });
+    map.addLayer({ id: "cursor", type: "circle", source: "cursor", paint: { "circle-radius": 7, "circle-color": "#ffcf00", "circle-stroke-color": "#12352a", "circle-stroke-width": 2.5 } });
     map.addLayer({ id: "train-case", type: "line", source: "train", layout: { "line-cap": "round" }, paint: { "line-color": "#fff", "line-width": w(8, 11, 16, 20) } });
-    map.addLayer({ id: "train", type: "line", source: "train", layout: { "line-cap": "round" }, paint: { "line-color": "#14213a", "line-width": w(8, 7, 16, 14) } });
+    map.addLayer({ id: "train", type: "line", source: "train", layout: { "line-cap": "round" }, paint: { "line-color": "#12352a", "line-width": w(8, 7, 16, 14) } });
 
     map.on("click", (e) => {
       if (get().tab === "near") {
@@ -253,14 +253,15 @@ export async function createMap(el: HTMLElement, route: Route, onReady: () => vo
       } else src("spot")?.setData(fc());
     }
     if (ch("playing") && !s.playing) bearing = null;
-    if (ch("pk") || ch("playing")) {
+    if (ch("pk") || ch("playing") || ch("back") || ch("rideTime")) {
       const p = route.at(s.pk);
       const riding = s.playing || s.rideTime > 0;
-      src("train")?.setData(riding ? fc([line(route.slice(Math.max(0, s.pk - 200), Math.max(s.pk, 1)))]) : fc());
+      src("train")?.setData(riding ? fc([line(s.back ? route.slice(s.pk, Math.min(route.length, s.pk + 200)) : route.slice(Math.max(0, s.pk - 200), Math.max(s.pk, 1)))]) : fc());
       src("cursor")?.setData(riding ? fc() : fc([point(p.lon, p.lat)]));
       if (s.playing && s.follow) {
-        const a = route.at(Math.max(0, s.pk - 300));
-        const b = route.at(Math.min(route.length, s.pk + 900));
+        const dir = s.back ? -1 : 1;
+        const a = route.at(s.pk - 300 * dir);
+        const b = route.at(s.pk + 900 * dir);
         const want = (Math.atan2((b.lon - a.lon) * Math.cos((p.lat * Math.PI) / 180), b.lat - a.lat) * 180) / Math.PI;
         if (bearing === null) {
           bearing = want;

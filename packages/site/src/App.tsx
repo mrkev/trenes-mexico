@@ -6,7 +6,7 @@ import { pick, useNum, useT, type Lang } from "./i18n.ts";
 import { createMap, type MapApi } from "./map.ts";
 import { Panel } from "./Panel.tsx";
 import { Profile } from "./Profile.tsx";
-import { fmtKm, fmtTime, Ride, Route, STATIONS } from "./route.ts";
+import { fmtKm, fmtTime, makeRides, pickRide, Route, STATIONS } from "./route.ts";
 import { get, set, subscribe, useStore } from "./store.ts";
 
 const setLang = (lang: Lang) => {
@@ -45,6 +45,7 @@ export function App() {
           <a href="#senales">{t({ es: "Señales", en: "Signals" })}</a>
           <a href="#historia">{t({ es: "Historia", en: "Timeline" })}</a>
           <a href="#documentos">{t({ es: "Documentos", en: "Documents" })}</a>
+          <a href="#acerca">{t({ es: "Acerca de", en: "About" })}</a>
         </nav>
         <div className="seg lang" role="group" aria-label="Idioma / Language">
           <button aria-pressed={lang === "es"} onClick={() => setLang("es")} lang="es">ES</button>
@@ -63,7 +64,7 @@ function Loaded({ route }: { route: Route }) {
   const el = useRef<HTMLDivElement>(null);
   const api = useRef<MapApi | null>(null);
   const [ready, setReady] = useState(false);
-  const rides = useMemo(() => ({ all: new Ride(route, false), express: new Ride(route, true) }), [route]);
+  const rides = useMemo(() => makeRides(route), [route]);
 
   useEffect(() => {
     let gone = false;
@@ -88,7 +89,7 @@ function Loaded({ route }: { route: Route }) {
         raf = 0;
         return;
       }
-      const ride = s.express ? rides.express : rides.all;
+      const ride = pickRide(rides, s);
       const time = Math.min(ride.total, s.rideTime + (Math.min(100, now - last) / 1000) * s.rate);
       last = now;
       set({ rideTime: time, pk: ride.state(time).pk, playing: time < ride.total });
@@ -199,7 +200,7 @@ function Loaded({ route }: { route: Route }) {
                     {s.note && <small>{t(s.note)}</small>}
                   </th>
                   <td className="n">{fmtKm(s.pk)}</td>
-                  <td className="n">{fmtTime(rides.all.stops[i].arrive)}</td>
+                  <td className="n">{fmtTime(rides.out.all.stops[i].arrive)}</td>
                   <td>{t(s.kind)}</td>
                   <td>{t(s.demand)}</td>
                   <td>{t(s.build)}</td>
@@ -290,6 +291,21 @@ function Loaded({ route }: { route: Route }) {
           {t({ es: "Descarga lo que procesamos: ", en: "Download what we processed: " })}
           <a href="data/overview.json" download="irapuato-guadalajara.geojson">{t({ es: "trazo en GeoJSON", en: "route as GeoJSON" })}</a>, <a href="data/route.json" download>{t({ es: "perfil cada 100 m en JSON", en: "profile every 100 m as JSON" })}</a>.{" "}
           <a href={REPO}>{t({ es: "Código y método en GitHub", en: "Code and method on GitHub" })}</a>.
+        </p>
+      </section>
+
+      <section id="acerca">
+        <h2>{t({ es: "Quién hizo este sitio", en: "Who made this site" })}</h2>
+        <p className="body">
+          {t({ es: "Soy Kevin Chavez, ingeniero de software en Guadalajara. Hice este sitio como pasatiempo, por curiosidad y por el gusto que me da este proyecto.", en: "I'm Kevin Chavez, a software engineer in Guadalajara. I made this site as a hobby, out of curiosity and appreciation for the project." })}
+        </p>
+        <p className="body">
+          {t({ es: "¿Encontraste un error o tienes un comentario? ", en: "Found a mistake, or have a comment? " })}
+          <a href={`${REPO}/issues`}>{t({ es: "Escríbelo en los issues de GitHub", en: "Post it on GitHub issues" })}</a>.
+        </p>
+        <p className="links">
+          <a href="https://twitter.com/aykev">Twitter: @aykev</a>
+          <a href="https://github.com/mrkev">GitHub: @mrkev</a>
         </p>
       </section>
 

@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useNum, useT, type L } from "./i18n.ts";
 import { SPEED_RAMP } from "./map.ts";
-import { distance, fmtKm, fmtTime, Ride, STATIONS, type Route } from "./route.ts";
+import { distance, fmtKm, fmtTime, pickRide, STATIONS, type Rides, type Route } from "./route.ts";
 import { get, set, useStore, type LayerId } from "./store.ts";
 
 const LAYERS: { id: LayerId; name: L; sw: string; hint?: L }[] = [
@@ -16,7 +16,7 @@ const LAYERS: { id: LayerId; name: L; sw: string; hint?: L }[] = [
   { id: "pk", name: { es: "Kilómetros", en: "Kilometre posts" }, sw: "sw-pk" },
 ];
 
-export function Panel({ route, rides }: { route: Route; rides: { all: Ride; express: Ride } }) {
+export function Panel({ route, rides }: { route: Route; rides: Rides }) {
   const t = useT();
   const tab = useStore((s) => s.tab);
   const tabs: [typeof tab, L][] = [
@@ -41,19 +41,20 @@ export function Panel({ route, rides }: { route: Route; rides: { all: Ride; expr
   );
 }
 
-function RideTab({ route, rides }: { route: Route; rides: { all: Ride; express: Ride } }) {
+function RideTab({ route, rides }: { route: Route; rides: Rides }) {
   const t = useT();
   const num = useNum();
-  const { playing, rideTime, rate, express, follow } = {
+  const { playing, rideTime, rate, express, back, follow } = {
     playing: useStore((s) => s.playing),
     rideTime: useStore((s) => s.rideTime),
     rate: useStore((s) => s.rate),
     express: useStore((s) => s.express),
+    back: useStore((s) => s.back),
     follow: useStore((s) => s.follow),
   };
-  const ride = express ? rides.express : rides.all;
+  const ride = pickRide(rides, { back, express });
   const now = ride.state(rideTime);
-  const next = ride.stops.find((s) => s.station.pk > now.pk + 60);
+  const next = ride.stops.find((s) => s.arrive > rideTime);
   const started = rideTime > 0;
   const done = rideTime >= ride.total;
 
@@ -62,12 +63,15 @@ function RideTab({ route, rides }: { route: Route; rides: { all: Ride; express: 
     // On phones the map is above this button.
     document.getElementById("mapa")?.scrollIntoView();
     // Pick the ride up from wherever the cursor is.
-    const from = done ? 0 : started ? rideTime : get().pk < 277000 ? ride.timeAt(get().pk) : 0;
+    const at = get().pk;
+    const atEnd = back ? at < 1000 : at > 277000;
+    const from = done || (!started && atEnd) ? 0 : started ? rideTime : ride.timeAt(at);
     set({ rideTime: Math.max(from, 0.01), playing: true, follow: true, satellite: true, terrain: true });
   };
-  const service = (x: boolean) => {
-    const r = x ? rides.express : rides.all;
-    set({ express: x, rideTime: started ? r.timeAt(now.pk) : 0 });
+  /** Switch service or direction without moving the train. */
+  const change = (to: { express?: boolean; back?: boolean }) => {
+    const r = pickRide(rides, { back, express, ...to });
+    set({ ...to, rideTime: started ? r.timeAt(now.pk) : 0 });
   };
 
   return (
@@ -75,8 +79,8 @@ function RideTab({ route, rides }: { route: Route; rides: { all: Ride; express: 
       {!started ? (
         <p>
           {t({
-            es: `Un tren de pasajeros de 285 km, 10 estaciones y hasta 160 km/h, todavía sin construir. Súbete: lo simulamos con los planos oficiales.`,
-            en: `A 285 km passenger line with 10 stations and trains at up to 160 km/h, not built yet. Hop on: we simulate it from the official plans.`,
+            es: `Un tren de pasajeros de 285 km, 10 estaciones y hasta 160 km/h, todavía sin construir. Súbete: lo simulamos con los planos oficiales. Para salir de otro punto, elígelo en el perfil de abajo.`,
+            en: `A 285 km passenger line with 10 stations and trains at up to 160 km/h, not built yet. Hop on: we simulate it from the official plans. To start somewhere else, pick a point on the profile below.`,
           })}
         </p>
       ) : (
@@ -97,20 +101,26 @@ function RideTab({ route, rides }: { route: Route; rides: { all: Ride; express: 
         {playing && !follow && <button onClick={() => set({ follow: true })}>{t({ es: "Seguir al tren", en: "Follow the train" })}</button>}
       </div>
       <div className="row">
+        <div className="seg" role="group" aria-label={t({ es: "Dirección", en: "Direction" })}>
+          <button aria-pressed={!back} onClick={() => back && change({ back: false })}>{t({ es: "A Guadalajara", en: "To Guadalajara" })}</button>
+          <button aria-pressed={back} onClick={() => !back && change({ back: true })}>{t({ es: "A Irapuato", en: "To Irapuato" })}</button>
+        </div>
+      </div>
+      <div className="row">
         <div className="seg" role="group" aria-label={t({ es: "Servicio", en: "Service" })}>
-          <button aria-pressed={!express} onClick={() => service(false)}>{t({ es: "Con paradas", en: "All stops" })}</button>
-          <button aria-pressed={express} onClick={() => service(true)}>{t({ es: "Directo", en: "Non-stop" })}</button>
+          <button aria-pressed={!express} onClick={() => change({ express: false })}>{t({ es: "Con paradas", en: "All stops" })}</button>
+          <button aria-pressed={express} onClick={() => change({ express: true })}>{t({ es: "Directo", en: "Non-stop" })}</button>
         </div>
         <div className="seg" role="group" aria-label={t({ es: "Velocidad de la simulación", en: "Playback speed" })}>
-          {[10, 30, 90].map((r) => (
-            <button key={r} aria-pressed={rate === r} onClick={() => set({ rate: r })}>×{r}</button>
+          {[1, 10, 30, 90].map((r) => (
+            <button key={r} title={r === 1 ? t({ es: "Tiempo real", en: "Real time" }) : undefined} aria-pressed={rate === r} onClick={() => set({ rate: r })}>×{r}</button>
           ))}
         </div>
       </div>
       <p className="fine">
         {t({
-          es: `Viaje completo: ${fmtTime(ride.total)}. Es un cálculo de este sitio, no un horario oficial: velocidades de la tabla publicada con tope de 160 km/h, aceleración de 0.5 m/s² y paradas de 90 segundos.`,
-          en: `Full trip: ${fmtTime(ride.total)}. This is our own estimate, not an official timetable: published speed table capped at 160 km/h, acceleration of 0.5 m/s² and 90-second stops.`,
+          es: `×1 es tiempo real. Viaje completo: ${fmtTime(ride.total)}. Es un cálculo de este sitio, no un horario oficial: velocidades de la tabla publicada con tope de 160 km/h, aceleración de 0.5 m/s² y paradas de 90 segundos.`,
+          en: `×1 is real time. Full trip: ${fmtTime(ride.total)}. This is our own estimate, not an official timetable: published speed table capped at 160 km/h, acceleration of 0.5 m/s² and 90-second stops.`,
         })}
       </p>
     </>
