@@ -111,7 +111,7 @@ export function Blocks() {
           {held ? t({ es: "Dejar avanzar al tren rojo", en: "Let the red train go" }) : t({ es: "Detener el tren rojo", en: "Stop the red train" })}
         </button>
         <button onClick={() => setRun(!run)}>{run ? t({ es: "Pausar", en: "Pause" }) : t({ es: "Animar", en: "Animate" })}</button>
-        <p className="fine">{t({ es: "El tren verde solo puede avanzar por la franja verde: su autorización de movimiento.", en: "The green train may only run along the green strip: its movement authority." })}</p>
+        <p className="fine">{t({ es: "El tren verde solo puede avanzar por la franja verde, que es su autorización de movimiento.", en: "The green train may only run along the green strip, which is its movement authority." })}</p>
       </div>
       <div className="parts">
         <div className="part-list">

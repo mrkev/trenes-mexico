@@ -79,8 +79,8 @@ function RideTab({ route, rides }: { route: Route; rides: Rides }) {
       {!started ? (
         <p>
           {t({
-            es: `Un tren de pasajeros de 285 km, 10 estaciones y hasta 160 km/h, todavía sin construir. Súbete: lo simulamos con los planos oficiales. Para salir de otro punto, elígelo en el perfil de abajo.`,
-            en: `A 285 km passenger line with 10 stations and trains at up to 160 km/h, not built yet. Hop on: we simulate it from the official plans. To start somewhere else, pick a point on the profile below.`,
+            es: `Un tren de pasajeros de 285 km, 10 estaciones y hasta 160 km/h, todavía sin construir. Súbete a una simulación hecha con los planos oficiales. Para salir de otro punto, elígelo en el perfil de abajo.`,
+            en: `A 285 km passenger line with 10 stations and trains at up to 160 km/h, not built yet. Hop on a simulation built from the official plans. To start somewhere else, pick a point on the profile below.`,
           })}
         </p>
       ) : (

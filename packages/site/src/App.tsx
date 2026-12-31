@@ -175,7 +175,7 @@ function Loaded({ route }: { route: Route }) {
             </button>
           ))}
         </div>
-        <p className="fine">{t({ es: "Los dibujos muestran 10 km de vía (rojo) y terreno (gris) alrededor de cada punto, con la altura exagerada. Las alturas salen de integrar las pendientes publicadas y compararlas con un modelo del terreno: tómalas como aproximadas, con unos 10 metros de margen.", en: "The sketches show 10 km of track (red) and ground (grey) around each point, with height exaggerated. Heights come from adding up the published gradients and comparing them with a terrain model: treat them as approximate, give or take some 10 metres." })}</p>
+        <p className="fine">{t({ es: "Los dibujos muestran 10 km de vía (rojo) y terreno (gris) alrededor de cada punto, con la altura exagerada. Las alturas salen de integrar las pendientes publicadas y compararlas con un modelo del terreno, así que son aproximadas, con unos 10 metros de margen.", en: "The sketches show 10 km of track (red) and ground (grey) around each point, with height exaggerated. Heights come from adding up the published gradients and comparing them with a terrain model, so they are approximate, give or take some 10 metres." })}</p>
       </section>
 
       <section id="estaciones">
@@ -214,13 +214,17 @@ function Loaded({ route }: { route: Route }) {
 
       <section id="senales">
         <h2>{t({ es: "Cómo se evita un choque", en: "How collisions are prevented" })}</h2>
-        <p className="body">{t({ es: "La licitación detrás de estos documentos no es para poner rieles, sino para esto: el sistema que mantiene separados a los trenes. Detén el primero y mira qué hace el segundo.", en: "The tender behind these documents isn't for laying track. It is for this: the system that keeps trains apart. Stop the first train and watch what the second one does." })}</p>
+        <p className="body">
+          {t({ es: "La licitación detrás de ", en: "The tender behind " })}
+          <a href="#documentos">{t({ es: "los documentos que usa este sitio", en: "the documents this site uses" })}</a>
+          {t({ es: " no es para poner rieles, sino para el sistema que mantiene separados a los trenes. Detén el primer tren y mira qué hace el segundo.", en: " isn't for laying track, but for the system that keeps trains apart. Stop the first train and watch what the second one does." })}
+        </p>
         <Blocks />
       </section>
 
       <section id="ofertas">
         <h2>{t({ es: "Quién lo instalará", en: "Who will install it" })}</h2>
-        <p className="body">{t({ es: "Seis competidores ofrecieron un precio por los sistemas de señalización, telecomunicaciones y control. Ganó CAF, con la segunda oferta más baja: precio y calidad técnica valían 50 puntos cada uno.", en: "Six bidders named a price for the signalling, telecoms and control systems. CAF won with the second-lowest offer: price and technical quality were worth 50 points each." })}</p>
+        <p className="body">{t({ es: "Seis competidores ofrecieron un precio por los sistemas de señalización, telecomunicaciones y control. Ganó CAF, con la segunda oferta más baja. El precio y la calidad técnica valían 50 puntos cada uno.", en: "Six bidders named a price for the signalling, telecoms and control systems. CAF won with the second-lowest offer. Price and technical quality were worth 50 points each." })}</p>
         <table className="bids">
           <caption>{t({ es: "Ofertas en millones de pesos, IVA incluido", en: "Bids in millions of pesos, VAT included" })}</caption>
           <tbody>
@@ -304,6 +308,7 @@ function Loaded({ route }: { route: Route }) {
           <a href={`${REPO}/issues`}>{t({ es: "Escríbelo en los issues de GitHub", en: "Post it on GitHub issues" })}</a>.
         </p>
         <p className="links">
+          <a href="https://aykev.dev">aykev.dev</a>
           <a href="https://twitter.com/aykev">Twitter: @aykev</a>
           <a href="https://github.com/mrkev">GitHub: @mrkev</a>
         </p>

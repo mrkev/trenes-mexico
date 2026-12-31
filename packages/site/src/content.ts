@@ -28,8 +28,8 @@ export const HIGHLIGHTS: { pk: number; zoom: number; fig: L; title: L; text: L }
     fig: { es: "≈ 60 m", en: "≈ 60 m" },
     title: { es: "Aquí la vía va bajo el cerro", en: "Here the track goes under the hill" },
     text: {
-      es: "Del km 98.8 al 101, los niveles publicados dejan la vía hasta 60 metros por debajo del terreno. Los documentos hablan de un “túnel” sin decir dónde; este es un buen candidato.",
-      en: "From km 98.8 to 101, the published levels put the track up to 60 metres below the surface. The documents mention a “tunnel” without saying where; this is a good candidate.",
+      es: "Del km 98.8 al 101, los niveles publicados dejan la vía hasta 60 metros por debajo del terreno. Los documentos de la licitación hablan de un “túnel” sin decir dónde; este es un buen candidato.",
+      en: "From km 98.8 to 101, the published levels put the track up to 60 metres below the surface. The tender documents mention a “tunnel” without saying where; this is a good candidate.",
     },
   },
   {
@@ -37,8 +37,8 @@ export const HIGHLIGHTS: { pk: number; zoom: number; fig: L; title: L; text: L }
     fig: { es: "2,073 m", en: "2,073 m" },
     title: { es: "El techo de la línea", en: "The roof of the line" },
     text: {
-      es: "En Arandas, en Los Altos de Jalisco, el tren llega a su punto más alto: unos 350 metros por encima de Irapuato.",
-      en: "In Arandas, in the Jalisco highlands, the train reaches its highest point: about 350 metres above Irapuato.",
+      es: "En Arandas, en Los Altos de Jalisco, el tren llega a su punto más alto, unos 350 metros por encima de Irapuato.",
+      en: "In Arandas, in the Jalisco highlands, the train reaches its highest point, about 350 metres above Irapuato.",
     },
   },
   {
@@ -144,8 +144,8 @@ export const OPEN_QUESTIONS: { q: L; a: L }[] = [
   {
     q: { es: "¿Cuánto mide la línea?", en: "How long is the line?" },
     a: {
-      es: "El KMZ mide 284.7 km y los términos de referencia dicen “285 km aprox.”. En público se han mencionado 272, 303, 310 y 323 km. Los “580 km” que aparecen en la prensa son kilómetros de vía: la línea es doble.",
-      en: "The KMZ measures 284.7 km and the terms of reference say “approx. 285 km”. Public statements have used 272, 303, 310 and 323 km. The “580 km” seen in the press is track length: the line is double-track.",
+      es: "El KMZ mide 284.7 km y los términos de referencia dicen “285 km aprox.”. En público se han mencionado 272, 303, 310 y 323 km. Los “580 km” que aparecen en la prensa son kilómetros de vía, porque la línea es doble.",
+      en: "The KMZ measures 284.7 km and the terms of reference say “approx. 285 km”. Public statements have used 272, 303, 310 and 323 km. The “580 km” seen in the press is track length, because the line is double-track.",
     },
   },
   {
@@ -205,7 +205,7 @@ export const SOURCES: { group: L; items: { name: string; url: string; text: L }[
     group: { es: "Fuentes oficiales", en: "Official sources" },
     items: [
       { name: "Carpeta de la licitación (Google Drive)", url: DRIVE, text: { es: "Los documentos originales. Licitación LO-09-JZO-009JZO001-I-65-2026.", en: "The original documents. Tender LO-09-JZO-009JZO001-I-65-2026." } },
-      { name: "Proyectos México", url: "https://www.proyectosmexico.gob.mx/proyecto_inversion/servicio-publico-ferroviario-de-pasajeros/", text: { es: "Ficha oficial de los trenes de pasajeros, la página donde probablemente se enlaza la carpeta. No pudimos confirmarlo: no abría cuando la revisamos.", en: "Official page for the passenger rail programme, and probably where the folder is linked from. We could not confirm it: the page would not load when we checked." } },
+      { name: "Proyectos México", url: "https://www.proyectosmexico.gob.mx/proyecto_inversion/servicio-publico-ferroviario-de-pasajeros/", text: { es: "Ficha oficial de los trenes de pasajeros, la página donde probablemente se enlaza la carpeta. No pudimos confirmarlo porque no abría cuando la revisamos.", en: "Official page for the passenger rail programme, and probably where the folder is linked from. We could not confirm it because the page would not load when we checked." } },
       { name: "ATTRAPI · Licitaciones", url: "https://www.gob.mx/attrapi/articulos/licitaciones-attrapi?state=published", text: { es: "Convocatorias de la agencia de trenes, incluida la compra de 52 trenes.", en: "The rail agency’s tenders, including the purchase of 52 trains." } },
       { name: "ATTRAPI · Nuevas vías", url: "https://www.gob.mx/attrapi/articulos/construccion-de-nuevas-vias-ferroviarias-nacionales?state=published", text: { es: "Página de la agencia sobre la construcción de nuevas vías.", en: "The agency’s page on new railway construction." } },
       { name: "SEMARNAT · Gaceta 0056/26", url: "https://sinat.semarnat.gob.mx:8443/Gacetas/archivos2026/gaceta_0056-26.pdf", text: { es: "Aviso de la consulta pública ambiental de la sección 1.", en: "Notice of the public environmental consultation for section 1." } },
@@ -228,7 +228,7 @@ export const SOURCES: { group: L; items: { name: string; url: string; text: L }[
 ];
 
 export const PARTS: { id: string; name: L; text: L; ref: string }[] = [
-  { id: "signal", name: { es: "Señal lateral", en: "Lineside signal" }, text: { es: "El semáforo del tren. Si algo falla, se pone en rojo: el sistema siempre debe caer del lado seguro.", en: "The train’s traffic light. If anything fails it turns red: the system must always fail to the safe side." }, ref: "Anexo 2, 1.1.2" },
+  { id: "signal", name: { es: "Señal lateral", en: "Lineside signal" }, text: { es: "El semáforo del tren. Si algo falla, se pone en rojo, porque el sistema siempre debe caer del lado seguro.", en: "The train’s traffic light. If anything fails it turns red, because the system must always fail to the safe side." }, ref: "Anexo 2, 1.1.2" },
   { id: "counter", name: { es: "Contador de ejes", en: "Axle counter" }, text: { es: "Cuenta las ruedas que entran y salen de cada tramo. Si no salieron todas, el tramo sigue ocupado.", en: "Counts the wheels entering and leaving each block. If they have not all left, the block is still occupied." }, ref: "Anexo 2, parte 2" },
   { id: "balise", name: { es: "Baliza ETCS", en: "ETCS balise" }, text: { es: "Una placa entre los rieles le dice al tren hasta dónde puede avanzar y a qué velocidad. La línea arranca con ETCS nivel 1, listo para crecer a nivel 2.", en: "A plate between the rails tells the train how far it may go and how fast. The line starts with ETCS level 1, ready to grow to level 2." }, ref: "Anexo 2, 3.1" },
   { id: "interlocking", name: { es: "Enclavamiento", en: "Interlocking" }, text: { es: "La computadora que impide rutas en conflicto. Cada una cuida cerca de una quinta parte de la línea y debe cumplir SIL 4, el nivel más alto de seguridad.", en: "The computer that blocks conflicting routes. Each one looks after about a fifth of the line and must meet SIL 4, the highest safety level." }, ref: "Anexo 2, 2.1" },
