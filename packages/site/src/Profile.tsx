@@ -1,9 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNum, useT } from "./i18n.ts";
-import { fmtKm, OPERATING_MAX, STATIONS, type Route } from "./route.ts";
-import { set, useStore } from "./store.ts";
+import { fmtKm, OPERATING_MAX, seek, STATIONS, type Route } from "./route.ts";
+import { useStore } from "./store.ts";
 
-const H = 132;
 const TOP = 20;
 const BOTTOM = 18;
 const WINDOW = 10000;
@@ -25,6 +24,7 @@ export function Profile({ route }: { route: Route }) {
     return () => ro.disconnect();
   }, []);
 
+  const H = w < 600 ? 100 : 132;
   const L = route.length;
   // Zoomed in, the window follows the cursor in 100 m steps.
   const from = close ? Math.round(Math.min(Math.max(pk - WINDOW / 2, 0), L - WINDOW) / 100) * 100 : 0;
@@ -56,7 +56,7 @@ export function Profile({ route }: { route: Route }) {
       }
       return d;
     };
-    const step = close ? 20 : mode === "speed" ? 80 : 200;
+    const step = close ? 20 : mode === "speed" ? 80 : H < 132 ? 400 : 200;
     const ticks: number[] = [];
     if (hi - lo < step * 6) for (let v = Math.ceil(lo / step) * step; v < hi; v += step) ticks.push(v);
     else for (let v = Math.ceil(lo / (step * 2)) * step * 2; v < hi; v += step * 2) ticks.push(v);
@@ -65,15 +65,15 @@ export function Profile({ route }: { route: Route }) {
     for (let k = Math.ceil(from / xs) * xs; k <= to; k += xs) xt.push(k);
     const area = `${path(r.ground)}L${x(r.pk[i1])} ${H - BOTTOM}L${x(r.pk[i0])} ${H - BOTTOM}Z`;
     return { x, y, ticks, xt, area, rail: path(r.rail), speed: path(r.speed, true) };
-  }, [route, from, to, w, mode, close]);
+  }, [route, from, to, w, H, mode, close]);
 
   const s = route.at(pk);
   const above = Math.round(s.rail - s.ground);
   const here = STATIONS.find((q) => Math.abs(q.pk - pk) < 400);
-  const seek = (clientX: number) => {
+  const seekX = (clientX: number) => {
     const b = box.current!.getBoundingClientRect();
     const f = Math.min(1, Math.max(0, (clientX - b.left) / b.width));
-    set({ pk: to - f * (to - from), playing: false, rideTime: 0 });
+    seek(route, to - f * (to - from));
   };
 
   return (
@@ -82,7 +82,7 @@ export function Profile({ route }: { route: Route }) {
         <p className="readout" aria-live="off">
           <b className="km">km {fmtKm(pk)}</b>
           <span>{here ? here.name : s.muni}</span>
-          <span>{t({ es: "Vía a", en: "Track at" })} {num(s.rail)} m</span>
+          <span className="wide">{t({ es: "Vía a", en: "Track at" })} {num(s.rail)} m</span>
           <span>
             {s.viaduct ? `${t({ es: "viaducto", en: "viaduct" })}, ` : ""}
             {Math.abs(above) < 5
@@ -91,7 +91,7 @@ export function Profile({ route }: { route: Route }) {
                 ? t({ es: `≈ ${above} m sobre el suelo`, en: `≈ ${above} m above ground` })
                 : t({ es: `≈ ${-above} m bajo el suelo`, en: `≈ ${-above} m below ground` })}
           </span>
-          <span>{t({ es: "diseño", en: "design" })} {num(s.speed)} km/h</span>
+          <span className="wide">{t({ es: "diseño", en: "design" })} {num(s.speed)} km/h</span>
         </p>
         <div className="row">
         <div className="seg">
@@ -99,7 +99,7 @@ export function Profile({ route }: { route: Route }) {
           <button aria-pressed={mode === "speed"} onClick={() => setMode("speed")}>{t({ es: "Velocidad", en: "Speed" })}</button>
         </div>
         <div className="seg">
-          <button aria-pressed={close} onClick={() => setClose(!close)}>{t({ es: "Acercar a 10 km", en: "Zoom to 10 km" })}</button>
+          <button aria-pressed={close} onClick={() => setClose(!close)}><span className="wide">{t({ es: "Acercar a ", en: "Zoom to " })}</span>10 km</button>
         </div>
         </div>
       </div>
@@ -116,12 +116,12 @@ export function Profile({ route }: { route: Route }) {
         onPointerDown={(e) => {
           drag.current = true;
           e.currentTarget.setPointerCapture(e.pointerId);
-          if (!close) seek(e.clientX);
+          if (!close) seekX(e.clientX);
         }}
         onPointerMove={(e) => {
           if (!drag.current) return;
-          if (close) set({ pk: Math.min(L, Math.max(0, pk + (e.movementX / w) * WINDOW)), playing: false, rideTime: 0 });
-          else seek(e.clientX);
+          if (close) seek(route, Math.min(L, Math.max(0, pk + (e.movementX / w) * WINDOW)));
+          else seekX(e.clientX);
         }}
         onPointerUp={() => (drag.current = false)}
         onPointerCancel={() => (drag.current = false)}
@@ -130,7 +130,7 @@ export function Profile({ route }: { route: Route }) {
           const next = e.key === "Home" ? 0 : e.key === "End" ? L : d ? pk + d * (e.shiftKey ? 10 : 1) : null;
           if (next === null) return;
           e.preventDefault();
-          set({ pk: Math.min(L, Math.max(0, next)), playing: false, rideTime: 0 });
+          seek(route, Math.min(L, Math.max(0, next)));
         }}
       >
         <svg width={w} height={H} aria-hidden="true">

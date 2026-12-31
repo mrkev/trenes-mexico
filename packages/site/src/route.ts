@@ -1,4 +1,5 @@
 import type { L } from "./i18n.ts";
+import { get, set } from "./store.ts";
 
 type Raw = {
   stats: {
@@ -82,9 +83,11 @@ const DWELL = 90; // s, our assumption
 export class Route {
   readonly raw: Raw;
   readonly length: number;
+  readonly rides: Rides;
   constructor(raw: Raw) {
     this.raw = raw;
     this.length = raw.stats.length;
+    this.rides = makeRides(this);
   }
 
   private locate(pk: number): [number, number] {
@@ -219,9 +222,18 @@ export class Ride {
   }
 }
 
+/** Move to a point: the train if a ride is on, otherwise the marker. */
+export function seek(route: Route, pk: number) {
+  const s = get();
+  if (s.rideTime <= 0) return set({ pk, playing: false });
+  const ride = pickRide(route.rides, s);
+  const rideTime = Math.max(0.01, ride.timeAt(pk));
+  set({ rideTime, pk: ride.state(rideTime).pk });
+}
+
 export type Rides = Record<"out" | "back", { all: Ride; express: Ride }>;
 
-export const makeRides = (route: Route): Rides => ({
+const makeRides = (route: Route): Rides => ({
   out: { all: new Ride(route, false), express: new Ride(route, true) },
   back: { all: new Ride(route, false, true), express: new Ride(route, true, true) },
 });

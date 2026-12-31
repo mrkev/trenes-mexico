@@ -3,8 +3,8 @@ import * as maplibregl from "maplibre-gl";
 import type { GeoJSONSource, StyleSpecification } from "maplibre-gl";
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
 import { pick } from "./i18n.ts";
-import { EXISTING_CROSSINGS, LOOPS, OVERPASSES, SITES, STATIONS, type Route } from "./route.ts";
-import { get, set, startPk, subscribe, type LayerId, type State } from "./store.ts";
+import { EXISTING_CROSSINGS, LOOPS, OVERPASSES, SITES, seek, STATIONS, type Route } from "./route.ts";
+import { get, isNarrow, set, startPk, subscribe, type LayerId, type State } from "./store.ts";
 
 // Bundled by Vite, so the worker and its shared chunk ship with the site.
 maplibregl.setWorkerUrl(workerUrl);
@@ -63,6 +63,7 @@ export async function createMap(el: HTMLElement, route: Route, onReady: () => vo
     style = { version: 8, sources: {}, layers: [{ id: "bg", type: "background", paint: { "background-color": "#e9eeec" } }] };
   }
 
+  const touch = matchMedia("(pointer: coarse)").matches;
   const map = new maplibregl.Map({
     container: el,
     style,
@@ -70,10 +71,15 @@ export async function createMap(el: HTMLElement, route: Route, onReady: () => vo
     fitBoundsOptions: { padding: padding() },
     maxPitch: 75,
     attributionControl: { compact: true },
-    cooperativeGestures: matchMedia("(pointer: coarse)").matches,
+    cooperativeGestures: touch,
   });
+  let bearing: number | null = null;
   map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), "top-right");
   map.addControl(new maplibregl.ScaleControl({}), "bottom-right");
+  // On phones the credits start folded behind their "i" button.
+  if (isNarrow()) map.once("load", () => el.querySelector(".maplibregl-ctrl-attrib")?.classList.remove("maplibregl-compact-show"));
+  // A new size (entering or leaving full screen) needs the chase camera framed again.
+  map.on("resize", () => (bearing = null));
   if (import.meta.env.DEV) Object.assign(window, { map });
 
   // Zoomed far out (phones), minor stations shrink to a dot.
@@ -178,7 +184,7 @@ export async function createMap(el: HTMLElement, route: Route, onReady: () => vo
         return;
       }
       const hit = map.queryRenderedFeatures([[e.point.x - 8, e.point.y - 8], [e.point.x + 8, e.point.y + 8]], { layers: ["axis"] });
-      if (hit.length) set({ pk: route.nearest(e.lngLat.lng, e.lngLat.lat).pk, playing: false });
+      if (hit.length) seek(route, route.nearest(e.lngLat.lng, e.lngLat.lat).pk);
     });
     map.on("mousemove", "casing", () => (map.getCanvas().style.cursor = "pointer"));
     map.on("mouseleave", "casing", () => (map.getCanvas().style.cursor = ""));
@@ -194,8 +200,8 @@ export async function createMap(el: HTMLElement, route: Route, onReady: () => vo
     b.setAttribute("aria-label", s.name);
     b.addEventListener("click", (e) => {
       e.stopPropagation();
-      set({ pk: s.pk, playing: false });
-      api.flyTo(s.pk);
+      seek(route, s.pk);
+      if (!get().playing) api.flyTo(s.pk);
     });
     const side = s.id === "guadalajara" && el.clientWidth < 600 ? "bottom" : (SIDE[s.id] ?? "top");
     b.classList.add(`at-${side}`);
@@ -226,7 +232,6 @@ export async function createMap(el: HTMLElement, route: Route, onReady: () => vo
   }
 
   // ---- state -> map
-  let bearing: number | null = null;
   function sync(s: State, prev: State | null) {
     if (!ready) return;
     const ch = <K extends keyof State>(k: K) => !prev || prev[k] !== s[k];
@@ -253,6 +258,11 @@ export async function createMap(el: HTMLElement, route: Route, onReady: () => vo
       } else src("spot")?.setData(fc());
     }
     if (ch("playing") && !s.playing) bearing = null;
+    if (touch && ch("rideTime")) {
+      // Full-screen rides have no page to scroll, so one finger can move the map.
+      if (s.rideTime > 0 && isNarrow()) map.cooperativeGestures.disable();
+      else map.cooperativeGestures.enable();
+    }
     if (ch("pk") || ch("playing") || ch("back") || ch("rideTime")) {
       const p = route.at(s.pk);
       const riding = s.playing || s.rideTime > 0;
@@ -285,8 +295,13 @@ export async function createMap(el: HTMLElement, route: Route, onReady: () => vo
 
   /** Leaves room for the floating panel on wide screens. */
   function padding(extra = 30) {
-    const wide = el.clientWidth > 900;
-    return { top: 40 + extra, bottom: 20 + extra, left: (wide ? 460 : 0) + extra, right: 40 + extra };
+    const panel = el.parentElement?.querySelector<HTMLElement>(".panel");
+    const wide = !isNarrow();
+    // On phones the panel covers the bottom of the map, or its left side in landscape.
+    const beside = !wide && !!panel && panel.offsetWidth < el.clientWidth * 0.7;
+    const left = wide ? 460 : beside ? panel.offsetWidth + 100 : 30;
+    const sheet = wide || beside || !panel ? 0 : Math.min(panel.offsetHeight, el.clientHeight * 0.45);
+    return { top: 40 + extra, bottom: 20 + extra + sheet, left: left + extra, right: 40 + extra };
   }
 
   const api: MapApi = {

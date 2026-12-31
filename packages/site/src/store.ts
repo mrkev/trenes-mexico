@@ -77,6 +77,10 @@ export const set = (patch: Partial<State>) => {
   state = { ...state, ...patch };
   subs.forEach((f) => f());
 };
+/** Phone and tablet layout: the panel becomes a sheet and rides go full screen. */
+export const NARROW = "(max-width: 900px)";
+export const isNarrow = () => matchMedia(NARROW).matches;
+
 export const subscribe = (f: () => void) => {
   subs.add(f);
   return () => {

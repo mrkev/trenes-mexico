@@ -1,12 +1,12 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import "maplibre-gl/dist/maplibre-gl.css";
 import { Blocks } from "./Blocks.tsx";
 import { BIDS, DOCS, DRIVE, HIGHLIGHTS, OPEN_QUESTIONS, REPO, SOURCES, TIMELINE } from "./content.ts";
 import { pick, useNum, useT, type Lang } from "./i18n.ts";
 import { createMap, type MapApi } from "./map.ts";
-import { Panel } from "./Panel.tsx";
+import { Panel, RideStrip } from "./Panel.tsx";
 import { Profile } from "./Profile.tsx";
-import { fmtKm, fmtTime, makeRides, pickRide, Route, STATIONS } from "./route.ts";
+import { fmtKm, fmtTime, pickRide, Route, STATIONS } from "./route.ts";
 import { get, set, subscribe, useStore } from "./store.ts";
 
 const setLang = (lang: Lang) => {
@@ -23,6 +23,7 @@ export function App() {
   const lang = useStore((s) => s.lang);
   const [route, setRoute] = useState<Route | null>(null);
   const [failed, setFailed] = useState(false);
+  const [menu, setMenu] = useState(false);
 
   useEffect(() => {
     fetch("data/route.json")
@@ -37,9 +38,9 @@ export function App() {
 
   return (
     <>
-      <header className="top">
+      <header className="top" onKeyDown={(e) => e.key === "Escape" && setMenu(false)}>
         <a href="#mapa" className="brand">Irapuato <i aria-hidden="true" /> Guadalajara</a>
-        <nav>
+        <nav id="menu" className={menu ? "open" : undefined} onClick={() => setMenu(false)}>
           <a href="#lugares">{t({ es: "Lugares", en: "Places" })}</a>
           <a href="#estaciones">{t({ es: "Estaciones", en: "Stations" })}</a>
           <a href="#senales">{t({ es: "Señales", en: "Signals" })}</a>
@@ -47,6 +48,9 @@ export function App() {
           <a href="#documentos">{t({ es: "Documentos", en: "Documents" })}</a>
           <a href="#acerca">{t({ es: "Acerca de", en: "About" })}</a>
         </nav>
+        <button className="burger" aria-expanded={menu} aria-controls="menu" aria-label={t({ es: "Menú", en: "Menu" })} onClick={() => setMenu(!menu)}>
+          <i />
+        </button>
         <div className="seg lang" role="group" aria-label="Idioma / Language">
           <button aria-pressed={lang === "es"} onClick={() => setLang("es")} lang="es">ES</button>
           <button aria-pressed={lang === "en"} onClick={() => setLang("en")} lang="en">EN</button>
@@ -64,7 +68,8 @@ function Loaded({ route }: { route: Route }) {
   const el = useRef<HTMLDivElement>(null);
   const api = useRef<MapApi | null>(null);
   const [ready, setReady] = useState(false);
-  const rides = useMemo(() => makeRides(route), [route]);
+  const riding = useStore((s) => s.rideTime > 0);
+  const lost = useStore((s) => s.playing && !s.follow);
 
   useEffect(() => {
     let gone = false;
@@ -89,7 +94,7 @@ function Loaded({ route }: { route: Route }) {
         raf = 0;
         return;
       }
-      const ride = pickRide(rides, s);
+      const ride = pickRide(route.rides, s);
       const time = Math.min(ride.total, s.rideTime + (Math.min(100, now - last) / 1000) * s.rate);
       last = now;
       set({ rideTime: time, pk: ride.state(time).pk, playing: time < ride.total });
@@ -107,7 +112,7 @@ function Loaded({ route }: { route: Route }) {
       un();
       cancelAnimationFrame(raf);
     };
-  }, [rides]);
+  }, [route]);
 
   // Shareable position: #km=195.7
   useEffect(() => {
@@ -136,13 +141,15 @@ function Loaded({ route }: { route: Route }) {
 
   return (
     <main>
-      <section className="explorer" id="mapa">
+      <section className={riding ? "explorer riding" : "explorer"} id="mapa">
         <div className="stage">
           <div ref={el} className="map" role="region" aria-label={t({ es: "Mapa del trazo", en: "Route map" })} />
           {!ready && <p className="loading">{t({ es: "Cargando el trazo…", en: "Loading the route…" })}</p>}
           <button className="whole" onClick={() => api.current?.overview()}>{t({ es: "Ver toda la línea", en: "See the whole line" })}</button>
-          <Panel route={route} rides={rides} />
+          {lost && <button className="refollow" onClick={() => set({ follow: true })}>{t({ es: "Seguir al tren", en: "Follow the train" })}</button>}
+          <Panel route={route} />
         </div>
+        {riding && <RideStrip route={route} />}
         <Profile route={route} />
       </section>
 
@@ -199,11 +206,11 @@ function Loaded({ route }: { route: Route }) {
                     <button onClick={() => go(s.pk, 14.8)}>{s.name}</button>
                     {s.note && <small>{t(s.note)}</small>}
                   </th>
-                  <td className="n">{fmtKm(s.pk)}</td>
-                  <td className="n">{fmtTime(rides.out.all.stops[i].arrive)}</td>
-                  <td>{t(s.kind)}</td>
-                  <td>{t(s.demand)}</td>
-                  <td>{t(s.build)}</td>
+                  <td className="n" data-label="km">{fmtKm(s.pk)}</td>
+                  <td className="n" data-label={t({ es: "Tiempo*", en: "Time*" })}>{fmtTime(route.rides.out.all.stops[i].arrive)}</td>
+                  <td data-label={t({ es: "Tipo", en: "Type" })}>{t(s.kind)}</td>
+                  <td data-label={t({ es: "Demanda", en: "Demand" })}>{t(s.demand)}</td>
+                  <td data-label={t({ es: "Construcción", en: "Build" })}>{t(s.build)}</td>
                 </tr>
               ))}
             </tbody>
