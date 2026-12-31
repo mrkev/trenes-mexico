@@ -1,7 +1,24 @@
-# Template for a library in a monorepo with React + TypeScript + Vite
+# trenes-mexico
 
-- `build:site` build the website to `docs`, so it can be served on Github Pages
-- `build:lib` build the library to `dist`, where `package.json` is configured to expect it
-- `typecheck` type-check every package (`tsc -b` over the solution `tsconfig.json`)
+An explorable site about the planned Irapuato–Guadalajara passenger train: a 3D map of the official route, a synced elevation and speed profile, a simulated ride, the stations, how the signalling works, and links to the primary sources. In Spanish and English, fully static.
 
-**NOTE: Make sure to search and replace all instances of `"NEW_LIB"` with the appropriate value for your library**
+- `pnpm dev` runs the site locally
+- `pnpm build:site` builds it to `docs/`, which GitHub Pages serves
+- `pnpm typecheck` and `pnpm lint`
+
+## Data
+
+`scripts/build_data.py` turns the published project files into `packages/site/public/data`. The source folder is at https://drive.google.com/drive/folders/16cyZA8Ht_9IkizfXWfMNBwpovqtQAzsJ
+
+What comes straight from the documents: the alignment (KMZ V6, 19 August 2026), speeds, curves and gradients (speed table, 21 August 2026), and stations.
+
+What is computed here, and approximate:
+
+- **Track height.** The gradients are added up along the line, then shifted to fit AWS Terrain Tiles by the median difference. Track and ground differ by about 4 m at the median.
+- **Ride times.** Table speeds capped at the 160 km/h operating maximum, 0.5 m/s² acceleration and braking, 90-second stops.
+
+Road crossings and proposed passing loops were read by hand from track schematic S03 (22 September 2026); see `packages/site/src/route.ts`.
+
+Base map by OpenFreeMap / OpenStreetMap, imagery by Esri, terrain from AWS Terrain Tiles, all loaded at runtime.
+
+This is an independent project, not affiliated with ATTRAPI or the Mexican government.
