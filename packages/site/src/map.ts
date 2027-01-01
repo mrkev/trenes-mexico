@@ -148,6 +148,7 @@ export async function createMap(el: HTMLElement, route: Route, onReady: () => vo
     // Filled in the first time each layer is switched on.
     const gtfs = "Transporte público: SETRAN Jalisco";
     map.addSource("transit", { type: "geojson", data: fc(), attribution: gtfs });
+    map.addSource("names", { type: "geojson", data: fc() });
     map.addSource("buses", { type: "geojson", data: fc(), attribution: gtfs });
     map.addSource("train", { type: "geojson", data: fc() });
     map.addSource("cursor", { type: "geojson", data: fc() });
@@ -203,7 +204,6 @@ export async function createMap(el: HTMLElement, route: Route, onReady: () => vo
 
     map.addLayer({ id: "pk", type: "circle", source: "ov", filter: k("pk"), minzoom: 9, paint: { "circle-radius": 3, "circle-color": "#fff", "circle-stroke-color": "#12352a", "circle-stroke-width": 1.5 } });
     if (glyphs) {
-      map.addLayer({ id: "transit-label", type: "symbol", source: "transit", filter: k("line"), minzoom: 10, layout: { "symbol-placement": "line", "symbol-spacing": 320, "text-field": ["match", ["get", "r"], ...TRANSIT.flatMap((l) => [l.id, l.short]), ""] as unknown as maplibregl.ExpressionSpecification, "text-font": ["Noto Sans Bold"], "text-size": 12, "text-offset": ["case", ["has", "beside"], ["literal", [0, 1]], ["==", ["get", "r"], "MP"], ["literal", [0, -1]], ["literal", [0, 0]]] }, paint: { "text-color": ["get", "color"], "text-halo-color": "#fff", "text-halo-width": 2 } });
       map.addLayer({ id: "transit-stop-label", type: "symbol", source: "transit", filter: k("stop"), minzoom: 13.5, layout: { "text-field": ["get", "name"], "text-font": ["Noto Sans Regular"], "text-size": 12, "text-anchor": "left", "text-offset": [0.8, 0], "text-optional": true }, paint: { "text-color": "#12352a", "text-halo-color": "#fff", "text-halo-width": 1.6 } });
       map.addLayer({ id: "pk-label", type: "symbol", source: "ov", filter: ["all", k("pk"), ["any", ["get", "major"], [">=", ["zoom"], 10]]] as unknown as maplibregl.FilterSpecification, layout: { "text-field": ["concat", "km ", ["to-string", ["get", "km"]]], "text-font": ["Noto Sans Bold"], "text-size": 11, "text-offset": [0, 1.3] }, paint: { "text-color": "#12352a", "text-halo-color": "#fff", "text-halo-width": 1.6 } });
       map.addLayer({ id: "muni-label", type: "symbol", source: "ov", filter: k("muni"), layout: { "text-field": ["get", "name"], "text-font": ["Noto Sans Regular"], "text-size": 12 }, paint: { "text-color": "#3b4a5c", "text-halo-color": "#fff", "text-halo-width": 1.6 } });
@@ -211,12 +211,14 @@ export async function createMap(el: HTMLElement, route: Route, onReady: () => vo
     if (glyphs) map.addLayer({ id: "bus-stop-label", type: "symbol", source: "buses", filter: k("stop"), minzoom: 15.5, layout: { "text-field": ["get", "name"], "text-font": ["Noto Sans Regular"], "text-size": 11, "text-anchor": "left", "text-offset": [0.8, 0], "text-max-width": 9 }, paint: { "text-color": "#2c5f14", "text-halo-color": "#fff", "text-halo-width": 1.6 } });
     map.addLayer({ id: "crossings", type: "circle", source: "extra", filter: ["in", ["get", "k"], ["literal", ["psv", "pve"]]], paint: { "circle-radius": w(6, 3, 12, 7), "circle-color": ["match", ["get", "k"], "psv", "#ffcf00", "#fff"], "circle-stroke-color": "#12352a", "circle-stroke-width": 1.5 } });
 
+    if (glyphs) map.addLayer({ id: "transit-label", type: "symbol", source: "names", minzoom: 9.8, layout: { "text-field": ["get", "name"], "text-font": ["Noto Sans Bold"], "text-size": 12, "text-max-width": 99, "text-rotate": ["get", "turn"], "text-rotation-alignment": "map", "text-pitch-alignment": "map", "text-anchor": ["get", "anchor"], "text-offset": ["match", ["get", "anchor"], "top", ["literal", [0, 0.3]], ["literal", [0, -0.3]]], "text-allow-overlap": true }, paint: { "text-color": ["get", "color"], "text-halo-color": "#fff", "text-halo-width": 2 } });
     map.addLayer({ id: "spot-line", type: "line", source: "spot", filter: ["==", ["geometry-type"], "LineString"], paint: { "line-color": "#12352a", "line-width": 2, "line-dasharray": [2, 1.5] } });
     map.addLayer({ id: "spot", type: "circle", source: "spot", filter: ["==", ["geometry-type"], "Point"], paint: { "circle-radius": 7, "circle-color": "#0f6b45", "circle-stroke-color": "#fff", "circle-stroke-width": 2.5 } });
     map.addLayer({ id: "cursor", type: "circle", source: "cursor", paint: { "circle-radius": 7, "circle-color": "#ffcf00", "circle-stroke-color": "#12352a", "circle-stroke-width": 2.5 } });
     map.addLayer({ id: "train-case", type: "line", source: "train", layout: { "line-cap": "round" }, paint: { "line-color": "#fff", "line-width": w(8, 11, 16, 20) } });
     map.addLayer({ id: "train", type: "line", source: "train", layout: { "line-cap": "round" }, paint: { "line-color": "#12352a", "line-width": w(8, 7, 16, 14) } });
 
+    map.on("moveend", nameLines);
     map.on("click", (e) => {
       if (get().tab === "near") {
         set({ spot: { lon: e.lngLat.lng, lat: e.lngLat.lat } });
@@ -236,6 +238,105 @@ export async function createMap(el: HTMLElement, route: Route, onReady: () => vo
   }
 
   // ---- local public transport
+  // One name per line: on a straight, uncrowded stretch in view, kept there while it stays in view.
+  let lineShapes: GeoJSON.Feature[] = [];
+  let naming = 0;
+  type Name = { a: [number, number]; b: [number, number]; mid: [number, number]; zoom: number; beside: boolean };
+  const names = new Map<string, Name>();
+  const pen = document.createElement("canvas").getContext("2d")!;
+  pen.font = "bold 12px sans-serif";
+
+  /** Rides move the map every frame, so wait a little and do it once. */
+  function nameLines() {
+    if (naming || !lineShapes.length || !get().layers.transit) return;
+    naming = window.setTimeout(() => {
+      naming = 0;
+      if (!dead) placeNames();
+    }, 200);
+  }
+
+  function placeNames() {
+    const box = el.getBoundingClientRect();
+    const panel = el.parentElement?.querySelector(".panel")?.getBoundingClientRect();
+    const open = (x: number, y: number) =>
+      x > 12 && y > 12 && x < box.width - 12 && y < box.height - 12 &&
+      !(panel && x + box.left > panel.left - 12 && x + box.left < panel.right + 12 && y + box.top > panel.top - 12 && y + box.top < panel.bottom + 12);
+    const taken = stationMarkers
+      .filter((m) => m.getElement().isConnected)
+      .map((m) => m.getElement().getBoundingClientRect())
+      .map((r) => ({ x: r.left + r.width / 2 - box.left, y: r.top + r.height / 2 - box.top }));
+    const zoom = map.getZoom();
+    const view = map.getBounds();
+    const step = 12; // px between the points tried
+    const deg = (step * 360) / (512 * 2 ** zoom);
+    const out: GeoJSON.Feature[] = [];
+    if (zoom < 9.3) return names.clear();
+    const train: { x: number; y: number }[] = [];
+    for (let pk = 230000; pk <= route.length; pk += 100) {
+      const q = route.at(pk);
+      if (view.contains([q.lon, q.lat])) train.push(map.project([q.lon, q.lat]));
+    }
+
+    for (const l of TRANSIT) {
+      const width = pen.measureText(l.short).width * 1.15;
+      const n = Math.ceil(width / step);
+      let best = names.get(l.id) ?? null;
+      const ends = best && [map.project(best.a), map.project(best.b)];
+      if (best && (Math.abs(best.zoom - zoom) > 0.4 || !ends!.every((p) => open(p.x, p.y)))) best = null;
+      let top = -Infinity;
+      if (!best)
+        for (const f of lineShapes) {
+          if (f.properties!.r !== l.id) continue;
+          const beside = !!f.properties!.beside;
+          const g = f.geometry as GeoJSON.LineString | GeoJSON.MultiLineString;
+          for (const part of g.type === "LineString" ? [g.coordinates] : g.coordinates) {
+            let run: { x: number; y: number; at: [number, number] }[] = [];
+            const walk = (lon: number, lat: number) => {
+              const p = view.contains([lon, lat]) ? map.project([lon, lat]) : null;
+              if (!p || !open(p.x, p.y)) return void (run = []);
+              run.push({ x: p.x, y: p.y, at: [lon, lat] });
+              if (run.length <= n) return;
+              const a = run[run.length - 1 - n];
+              const mid = run[run.length - 1 - (n >> 1)];
+              const chord = Math.hypot(p.x - a.x, p.y - a.y);
+              // How far the line bows away from a straight label.
+              const bow = Math.max(...run.slice(-1 - n).map((q) => Math.abs((p.x - a.x) * (a.y - q.y) - (a.x - q.x) * (p.y - a.y)))) / (chord || 1);
+              const near = Math.min(...taken.map((t) => Math.hypot(t.x - mid.x, t.y - mid.y)), 999);
+              const onTrain = train.some((t) => Math.hypot(t.x - mid.x, t.y - mid.y) < width / 2 + 12);
+              const score = -bow / 2 - (onTrain ? 1.5 : 0) - (chord < width * 0.8 ? 5 : 0) - Math.max(0, 1 - near / 90) * 4 - Math.hypot(mid.x - box.width / 2, mid.y - box.height / 2) / box.width - (beside ? 0.5 : 0);
+              if (score > top) {
+                top = score;
+                best = { a: a.at, b: [lon, lat], mid: mid.at, zoom, beside };
+              }
+            };
+            for (let i = 1; i < part.length; i++) {
+              const [x0, y0] = part[i - 1];
+              const [x1, y1] = part[i];
+              const k = Math.max(1, Math.round(Math.hypot(x1 - x0, y1 - y0) / deg));
+              for (let j = 0; j < k; j++) walk(x0 + ((x1 - x0) * j) / k, y0 + ((y1 - y0) * j) / k);
+            }
+          }
+        }
+      if (!best) {
+        names.delete(l.id);
+        continue;
+      }
+      names.set(l.id, best);
+      const a = maplibregl.MercatorCoordinate.fromLngLat(best.a);
+      const b = maplibregl.MercatorCoordinate.fromLngLat(best.b);
+      let turn = (Math.atan2(b.y - a.y, b.x - a.x) * 180) / Math.PI;
+      // Read left to right on screen, whichever way the map is turned.
+      const flip = Math.cos(((turn - map.getBearing()) * Math.PI) / 180) < 0;
+      if (flip) turn += 180;
+      // The shared stretch has the airport line on the right and Periférico on the left.
+      const right = best.beside;
+      out.push(point(...best.mid, { name: l.short, color: l.color, turn, anchor: right !== flip && (right || l.id === "MP") ? "top" : "bottom" }));
+      const m = map.project(best.mid);
+      taken.push({ x: m.x, y: m.y });
+    }
+    src("names")?.setData(fc(out));
+  }
+
   const fetched = new Set<string>();
   type Bus = { r: string; name: string; ends: string };
   const busRoutes = new Map<string, Bus>();
@@ -247,6 +348,10 @@ export async function createMap(el: HTMLElement, route: Route, onReady: () => vo
       .then((d: FC) => {
         if (dead) return;
         src(id)?.setData(d);
+        if (id === "transit") {
+          lineShapes = d.features.filter((f) => f.properties?.k === "line");
+          nameLines();
+        }
         if (id === "buses") for (const f of d.features) if (f.properties?.k === "route") busRoutes.set(f.properties.r, f.properties as Bus);
       })
       // Switching the layer off and on tries again.
@@ -375,6 +480,7 @@ export async function createMap(el: HTMLElement, route: Route, onReady: () => vo
     if (ch("terrain")) map.setTerrain(s.terrain ? { source: "dem", exaggeration: 1.4 } : null);
     if (ch("layers")) {
       for (const id of ["transit", "buses"] as const) if (s.layers[id]) load(id);
+      nameLines();
       const local = (x: State) => x.layers.transit || x.layers.buses;
       if (prev && local(prev) !== local(s)) {
         linesPopup?.remove();
@@ -427,6 +533,11 @@ export async function createMap(el: HTMLElement, route: Route, onReady: () => vo
     if (ch("follow") && s.follow) bearing = null;
   }
 
+  // The phone sheet opening or closing changes what is in view.
+  const panelSize = new ResizeObserver(nameLines);
+  const panelEl = el.parentElement?.querySelector(".panel");
+  if (panelEl) panelSize.observe(panelEl);
+
   let last = get();
   const unsub = subscribe(() => {
     const s = get();
@@ -457,6 +568,8 @@ export async function createMap(el: HTMLElement, route: Route, onReady: () => vo
     },
     destroy() {
       dead = true;
+      clearTimeout(naming);
+      panelSize.disconnect();
       unsub();
       map.remove();
     },
