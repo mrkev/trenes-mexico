@@ -12,6 +12,18 @@ maplibregl.setWorkerUrl(workerUrl);
 const BASE = "https://tiles.openfreemap.org/styles/positron";
 const RED = "#d92b2b";
 export const SPEED_RAMP = ["#8fcfa9", "#63b184", "#3d9468", "#17704a", "#0b4029"];
+const BUS = "#4c8d2b";
+/** Rail and bus rapid transit in Guadalajara, in the operators' own colours. */
+export const TRANSIT: { id: string; name: string; short: string; color: string }[] = [
+  { id: "L1", name: "Mi Tren Línea 1", short: "Línea 1", color: "#7a1f2b" },
+  { id: "L2", name: "Mi Tren Línea 2", short: "Línea 2", color: "#007355" },
+  { id: "L3", name: "Mi Tren Línea 3", short: "Línea 3", color: "#d71184" },
+  { id: "L4", name: "Mi Tren Línea 4", short: "Línea 4", color: "#f08312" },
+  { id: "MC", name: "Mi Macro Calzada", short: "Mi Macro Calzada", color: "#5909bd" },
+  { id: "MP", name: "Mi Macro Periférico", short: "Mi Macro Periférico", color: "#5909bd" },
+  { id: "L5", name: "Mi Macro Aeropuerto", short: "Mi Macro Aeropuerto", color: "#1291b8" },
+];
+const GDL: [[number, number], [number, number]] = [[-103.47, 20.53], [-103.24, 20.75]];
 export const BOUNDS: [[number, number], [number, number]] = [[-103.56, 20.5], [-101.28, 21.16]];
 
 type FC = GeoJSON.FeatureCollection;
@@ -29,11 +41,13 @@ const line = (coordinates: [number, number][], properties = {}): GeoJSON.Feature
 
 const VISIBLE: Record<LayerId, string[]> = {
   speed: ["speed"],
-  stations: [],
+  stations: ["lot", "lot-line"],
+  transit: ["transit-case", "transit", "transit-stop", "transit-label", "transit-stop-label"],
+  buses: ["bus", "bus-hi-case", "bus-hi"],
   sites: ["yard", "site"],
   munis: ["muni-line", "muni-label"],
   freight: ["freight", "freight-ties"],
-  row: ["row", "row-freight", "parcel"],
+  row: ["row", "row-freight"],
   crossings: ["crossings"],
   loops: ["loops"],
   pk: ["pk", "pk-label"],
@@ -131,6 +145,10 @@ export async function createMap(el: HTMLElement, route: Route, onReady: () => vo
         ...LOOPS.map((k) => line(route.slice(k - 700, k + 700), { k: "loop" })),
       ]),
     });
+    // Filled in the first time each layer is switched on.
+    const gtfs = "Transporte público: SETRAN Jalisco";
+    map.addSource("transit", { type: "geojson", data: fc(), attribution: gtfs });
+    map.addSource("buses", { type: "geojson", data: fc(), attribution: gtfs });
     map.addSource("train", { type: "geojson", data: fc() });
     map.addSource("cursor", { type: "geojson", data: fc() });
     map.addSource("spot", { type: "geojson", data: fc() });
@@ -146,7 +164,17 @@ export async function createMap(el: HTMLElement, route: Route, onReady: () => vo
     map.addLayer({ id: "muni-line", type: "line", source: "ov", filter: k("muni"), paint: { "line-color": "#5b6b7d", "line-width": 1.2, "line-dasharray": [4, 2] } }, firstLabel);
     map.addLayer({ id: "row", type: "line", source: "detail", filter: k("row"), minzoom: 10, paint: { "line-color": "#b8860b", "line-width": w(10, 0.6, 16, 2) } });
     map.addLayer({ id: "row-freight", type: "line", source: "detail", filter: k("row-freight"), minzoom: 9, paint: { "line-color": "#7a5cc0", "line-width": w(9, 0.6, 16, 2) } });
-    map.addLayer({ id: "parcel", type: "line", source: "detail", filter: k("parcel"), minzoom: 11, paint: { "line-color": "#0f8a6b", "line-width": 1.6 } });
+    map.addLayer({ id: "lot", type: "fill", source: "detail", filter: k("lot"), minzoom: 11, paint: { "fill-color": "#0f8a6b", "fill-opacity": 0.28 } });
+    map.addLayer({ id: "lot-line", type: "line", source: "detail", filter: k("parcel"), minzoom: 11, paint: { "line-color": "#0f8a6b", "line-width": 1.6 } });
+
+    // Local public transport, below the train so the line stays on top.
+    const round = { "line-cap": "round", "line-join": "round" } as const;
+    map.addLayer({ id: "bus", type: "line", source: "buses", layout: round, paint: { "line-color": BUS, "line-width": w(8, 0.5, 12, 1.2, 16, 3), "line-opacity": 0.55 } });
+    map.addLayer({ id: "transit-case", type: "line", source: "transit", filter: k("line"), layout: round, paint: { "line-color": "#fff", "line-width": w(8, 2.5, 12, 6.5, 16, 10) } });
+    map.addLayer({ id: "transit", type: "line", source: "transit", filter: k("line"), layout: round, paint: { "line-color": ["get", "color"], "line-width": w(8, 1.5, 12, 4, 16, 7) } });
+    map.addLayer({ id: "bus-hi-case", type: "line", source: "buses", filter: ["==", ["get", "r"], ""], layout: round, paint: { "line-color": "#fff", "line-width": w(8, 5, 12, 9, 16, 12) } });
+    map.addLayer({ id: "bus-hi", type: "line", source: "buses", filter: ["==", ["get", "r"], ""], layout: round, paint: { "line-color": "#2c5f14", "line-width": w(8, 3, 12, 5, 16, 8) } });
+    map.addLayer({ id: "transit-stop", type: "circle", source: "transit", filter: k("stop"), minzoom: 11.5, paint: { "circle-radius": w(11.5, 2, 16, 6), "circle-color": "#fff", "circle-stroke-color": ["get", "color"], "circle-stroke-width": w(11.5, 1.2, 16, 3) } });
     map.addLayer({ id: "freight", type: "line", source: "ov", filter: k("freight"), paint: { "line-color": "#6b5b45", "line-width": w(7, 1, 14, 2) } });
     map.addLayer({ id: "freight-ties", type: "line", source: "ov", filter: k("freight"), paint: { "line-color": "#6b5b45", "line-width": w(7, 4, 14, 8), "line-dasharray": [0.2, 2] } });
 
@@ -167,6 +195,8 @@ export async function createMap(el: HTMLElement, route: Route, onReady: () => vo
 
     map.addLayer({ id: "pk", type: "circle", source: "ov", filter: k("pk"), minzoom: 9, paint: { "circle-radius": 3, "circle-color": "#fff", "circle-stroke-color": "#12352a", "circle-stroke-width": 1.5 } });
     if (glyphs) {
+      map.addLayer({ id: "transit-label", type: "symbol", source: "transit", filter: k("line"), minzoom: 10, layout: { "symbol-placement": "line", "symbol-spacing": 320, "text-field": ["match", ["get", "r"], ...TRANSIT.flatMap((l) => [l.id, l.short]), ""] as unknown as maplibregl.ExpressionSpecification, "text-font": ["Noto Sans Bold"], "text-size": 12 }, paint: { "text-color": ["get", "color"], "text-halo-color": "#fff", "text-halo-width": 2 } });
+      map.addLayer({ id: "transit-stop-label", type: "symbol", source: "transit", filter: k("stop"), minzoom: 13.5, layout: { "text-field": ["get", "name"], "text-font": ["Noto Sans Regular"], "text-size": 12, "text-anchor": "left", "text-offset": [0.8, 0], "text-optional": true }, paint: { "text-color": "#12352a", "text-halo-color": "#fff", "text-halo-width": 1.6 } });
       map.addLayer({ id: "pk-label", type: "symbol", source: "ov", filter: ["all", k("pk"), ["any", ["get", "major"], [">=", ["zoom"], 10]]] as unknown as maplibregl.FilterSpecification, layout: { "text-field": ["concat", "km ", ["to-string", ["get", "km"]]], "text-font": ["Noto Sans Bold"], "text-size": 11, "text-offset": [0, 1.3] }, paint: { "text-color": "#12352a", "text-halo-color": "#fff", "text-halo-width": 1.6 } });
       map.addLayer({ id: "muni-label", type: "symbol", source: "ov", filter: k("muni"), layout: { "text-field": ["get", "name"], "text-font": ["Noto Sans Regular"], "text-size": 12 }, paint: { "text-color": "#3b4a5c", "text-halo-color": "#fff", "text-halo-width": 1.6 } });
     }
@@ -184,11 +214,91 @@ export async function createMap(el: HTMLElement, route: Route, onReady: () => vo
         return;
       }
       const hit = map.queryRenderedFeatures([[e.point.x - 8, e.point.y - 8], [e.point.x + 8, e.point.y + 8]], { layers: ["axis"] });
-      if (hit.length) seek(route, route.nearest(e.lngLat.lng, e.lngLat.lat).pk);
+      if (hit.length) return seek(route, route.nearest(e.lngLat.lng, e.lngLat.lat).pk);
+      showLines(e);
     });
+    for (const l of ["bus", "transit", "transit-stop"]) {
+      map.on("mousemove", l, () => (map.getCanvas().style.cursor = "pointer"));
+      map.on("mouseleave", l, () => (map.getCanvas().style.cursor = ""));
+    }
     map.on("mousemove", "casing", () => (map.getCanvas().style.cursor = "pointer"));
     map.on("mouseleave", "casing", () => (map.getCanvas().style.cursor = ""));
     map.on("dragstart", () => get().playing && set({ follow: false }));
+  }
+
+  // ---- local public transport
+  const fetched = new Set<string>();
+  function load(id: "transit" | "buses") {
+    if (fetched.has(id)) return;
+    fetched.add(id);
+    fetch(`data/${id}.json`)
+      .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
+      .then((d: FC) => {
+        if (!dead) src(id)?.setData(d);
+      })
+      // Switching the layer off and on tries again.
+      .catch(() => fetched.delete(id));
+  }
+
+  let linesPopup: maplibregl.Popup | null = null;
+  const highlight = (id: string) => {
+    for (const l of ["bus-hi", "bus-hi-case"]) map.setFilter(l, ["==", ["get", "r"], id]);
+  };
+  /** Lists the lines that pass by a point. Picking a bus route draws all of it. */
+  function showLines(e: maplibregl.MapMouseEvent) {
+    const r = touch ? 12 : 6;
+    const near = map.queryRenderedFeatures([[e.point.x - r, e.point.y - r], [e.point.x + r, e.point.y + r]], { layers: ["transit-stop", "transit", "bus"] });
+    linesPopup?.remove();
+    if (!near.length) return;
+    const lang = get().lang;
+    const box = document.createElement("div");
+    box.className = "lines";
+    const stop = near.find((f) => f.properties.k === "stop");
+    if (stop) {
+      const h = document.createElement("strong");
+      h.textContent = stop.properties.name;
+      box.append(h);
+    }
+    const ul = document.createElement("ul");
+    const seen = new Set<string>();
+    const add = (el: HTMLElement) => {
+      const li = document.createElement("li");
+      li.append(el);
+      ul.append(li);
+    };
+    for (const l of TRANSIT) {
+      if (!near.some((f) => f.source === "transit" && f.properties.r === l.id)) continue;
+      const row = document.createElement("span");
+      const dot = document.createElement("i");
+      dot.style.background = l.color;
+      row.append(dot, l.name);
+      add(row);
+    }
+    const buses = near.filter((f) => f.source === "buses" && !seen.has(f.properties.r) && seen.add(f.properties.r));
+    buses.sort((a, b) => String(a.properties.name).localeCompare(String(b.properties.name), "es", { numeric: true }));
+    for (const f of buses) {
+      const b = document.createElement("button");
+      const name = document.createElement("b");
+      name.textContent = f.properties.name;
+      b.append(name, ` ${f.properties.ends}`);
+      b.setAttribute("aria-pressed", "false");
+      b.addEventListener("click", () => {
+        const on = b.getAttribute("aria-pressed") !== "true";
+        ul.querySelectorAll("button").forEach((x) => x.setAttribute("aria-pressed", "false"));
+        b.setAttribute("aria-pressed", String(on));
+        highlight(on ? f.properties.r : "");
+      });
+      add(b);
+    }
+    box.append(ul);
+    if (buses.length > 1) {
+      const p = document.createElement("p");
+      p.textContent = pick({ es: "Elige una ruta para verla completa.", en: "Pick a route to see all of it." }, lang);
+      box.prepend(p);
+    }
+    linesPopup = new maplibregl.Popup({ maxWidth: "290px" }).setLngLat(e.lngLat).setDOMContent(box).addTo(map);
+    linesPopup.on("close", () => highlight(""));
+    if (buses.length === 1) ul.querySelector("button")?.click();
   }
 
   // ---- HTML markers
@@ -242,6 +352,16 @@ export async function createMap(el: HTMLElement, route: Route, onReady: () => vo
     }
     if (ch("terrain")) map.setTerrain(s.terrain ? { source: "dem", exaggeration: 1.4 } : null);
     if (ch("layers")) {
+      for (const id of ["transit", "buses"] as const) if (s.layers[id]) load(id);
+      const local = (x: State) => x.layers.transit || x.layers.buses;
+      if (prev && local(prev) !== local(s)) {
+        linesPopup?.remove();
+        // From far away the city is a speck, so go there.
+        if (local(s) && map.getZoom() < 9.5 && !s.playing) {
+          map.setPadding({ top: 0, bottom: 0, left: 0, right: 0 });
+          map.fitBounds(GDL, { padding: padding(0), pitch: 0, bearing: 0 });
+        }
+      }
       for (const id of Object.keys(VISIBLE) as LayerId[])
         for (const l of VISIBLE[id])
           if (map.getLayer(l)) map.setLayoutProperty(l, "visibility", s.layers[id] ? "visible" : "none");

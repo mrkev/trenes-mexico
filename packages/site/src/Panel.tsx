@@ -1,15 +1,17 @@
 import { useEffect, useRef, useState } from "react";
 import { useNum, useT, type L } from "./i18n.ts";
-import { SPEED_RAMP } from "./map.ts";
+import { SPEED_RAMP, TRANSIT } from "./map.ts";
 import { distance, fmtKm, fmtTime, pickRide, STATIONS, type Route } from "./route.ts";
 import { get, isNarrow, set, useStore, type LayerId } from "./store.ts";
 
 const LAYERS: { id: LayerId; name: L; sw: string; hint?: L }[] = [
-  { id: "stations", name: { es: "Estaciones", en: "Stations" }, sw: "sw-station" },
+  { id: "stations", name: { es: "Estaciones", en: "Stations" }, sw: "sw-station", hint: { es: "De cerca, el área verde es el predio de cada estación según los planos.", en: "Zoom in and the green area is each station’s lot, as drawn in the plans." } },
+  { id: "transit", name: { es: "Tren ligero y Mi Macro", en: "Light rail and Mi Macro (BRT)" }, sw: "sw-transit" },
+  { id: "buses", name: { es: "Camiones", en: "City buses" }, sw: "sw-bus", hint: { es: "Guadalajara, Tepatitlán y Zapotlanejo. Toca una calle para ver qué rutas pasan. Falta Guanajuato, donde no encontramos datos abiertos completos.", en: "Guadalajara, Tepatitlán and Zapotlanejo. Tap a street to see which routes use it. Guanajuato is missing because we found no complete open data there." } },
   { id: "speed", name: { es: "Velocidad de diseño", en: "Design speed" }, sw: "sw-speed" },
   { id: "sites", name: { es: "Talleres y edificios", en: "Depots and buildings" }, sw: "sw-site" },
   { id: "freight", name: { es: "Vías de Ferromex", en: "Ferromex tracks" }, sw: "sw-freight", hint: { es: "Vías de carga existentes. El tren va junto a ellas unos 91 km.", en: "Existing freight tracks. The new line runs beside them for about 91 km." } },
-  { id: "row", name: { es: "Derecho de vía y predios", en: "Right of way and parcels" }, sw: "sw-row", hint: { es: "Acércate para ver la franja de terreno del proyecto.", en: "Zoom in to see the strip of land the project takes." } },
+  { id: "row", name: { es: "Derecho de vía", en: "Right of way" }, sw: "sw-row", hint: { es: "Acércate para ver la franja de terreno del proyecto.", en: "Zoom in to see the strip of land the project takes." } },
   { id: "munis", name: { es: "Municipios", en: "Municipalities" }, sw: "sw-muni" },
   { id: "crossings", name: { es: "Cruces vehiculares", en: "Road crossings" }, sw: "sw-cross", hint: { es: "Amarillo: puente vehicular. Blanco: paso existente.", en: "Yellow: road overpass. White: existing crossing." } },
   { id: "loops", name: { es: "Laderos propuestos", en: "Proposed passing loops" }, sw: "sw-loop", hint: { es: "Cuatro sitios donde un tren podría rebasar a otro.", en: "Four places where one train could overtake another." } },
@@ -246,6 +248,11 @@ function LayersTab() {
               {t(l.name)}
             </label>
             {layers[l.id] && l.hint && <p className="fine">{t(l.hint)}</p>}
+            {layers.transit && l.id === "transit" && (
+              <ul className="key">
+                {TRANSIT.map((x) => <li key={x.id}><i style={{ background: x.color }} />{x.name}</li>)}
+              </ul>
+            )}
             {layers.speed && l.id === "speed" && (
               <div className="ramp">
                 {["<80", "80", "120", "160", "200"].map((x, i) => (

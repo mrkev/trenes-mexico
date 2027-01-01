@@ -87,6 +87,12 @@ button:disabled { opacity: 0.6; cursor: default; }
 .layers + .fine { margin-top: 0.6rem; }
 .sw { width: 20px; height: 10px; flex: none; }
 .sw-station { background: var(--ink); border-radius: 2px; }
+.sw-transit { background: linear-gradient(#7a1f2b 0 3px, transparent 3px 4px, #d71184 4px 6px, transparent 6px 7px, #5909bd 7px); }
+.sw-bus { border-top: 2px solid #4c8d2b; height: 0; }
+.layers .key { list-style: none; margin: 0.15rem 0 0.4rem 25px; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 0 0.75rem; font-size: 0.8rem; color: var(--soft); }
+.layers .key li { padding: 0.08rem 0; display: flex; align-items: center; gap: 0.4rem; }
+.layers .key li:last-child { grid-column: 1 / -1; }
+.key i, .lines i { width: 14px; height: 4px; border-radius: 2px; flex: none; }
 .sw-speed { background: linear-gradient(90deg, #8fcfa9, #3d9468, #0b4029); }
 .sw-site { background: #7a5cc0; border-radius: 50%; width: 11px; height: 11px; margin: 0 4.5px; }
 .sw-freight { background: repeating-linear-gradient(90deg, #6b5b45 0 2px, transparent 2px 6px), linear-gradient(#6b5b45, #6b5b45) center/100% 2px no-repeat; }
@@ -114,6 +120,14 @@ button:disabled { opacity: 0.6; cursor: default; }
 .plate:hover { background: var(--green); z-index: 2; }
 .site-dot::before { content: ""; position: absolute; inset: -8px; }
 .site-dot { width: 11px; height: 11px; border-radius: 50%; background: #7a5cc0; border: 2px solid #fff; box-shadow: 0 0 0 1px var(--ink); }
+.lines ul { list-style: none; margin: 0; padding: 0; max-height: 210px; overflow-y: auto; }
+@media (max-width: 900px) { .lines ul { max-height: 130px; } }
+.lines p { font-size: 0.82rem; color: var(--soft); margin: 0 1rem 0.35rem 0; }
+.lines strong { display: block; margin: 0 1rem 0.25rem 0; }
+.lines span { display: flex; align-items: center; gap: 0.45rem; padding: 0.15rem 0; }
+.lines button { display: block; width: 100%; text-align: left; font-size: 0.84rem; line-height: 1.3; padding: 0.35rem 0.4rem; border: 0; border-radius: 3px; background: none; color: var(--ink); cursor: pointer; }
+.lines button:hover { background: #e8f0ec; }
+.lines button[aria-pressed="true"] { background: #2c5f14; color: #fff; }
 .maplibregl-popup-content { font-size: 14px; color: var(--ink); padding: 12px 14px !important; }
 
 /* ---- profile */

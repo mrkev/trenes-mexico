@@ -4,6 +4,8 @@ import type { Lang } from "./i18n.ts";
 export type LayerId =
   | "speed"
   | "stations"
+  | "transit"
+  | "buses"
   | "sites"
   | "munis"
   | "freight"
@@ -54,6 +56,8 @@ let state: State = {
   layers: {
     speed: false,
     stations: true,
+    transit: false,
+    buses: false,
     sites: true,
     munis: false,
     freight: false,

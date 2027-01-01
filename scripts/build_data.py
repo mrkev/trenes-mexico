@@ -15,7 +15,7 @@ import openpyxl
 from PIL import Image
 from pyproj import Transformer
 from shapely.geometry import LineString, Point, Polygon, mapping
-from shapely.ops import linemerge, transform, unary_union
+from shapely.ops import linemerge, polygonize, transform, unary_union
 
 warnings.filterwarnings("ignore")
 SRC = sys.argv[1]
@@ -267,6 +267,14 @@ de.append(feat(merge(lines(folder("Laderos")), 0.15), k="siding"))
 de.append(feat(merge(lines(folder("Andenes")), 0.1), k="platform-line"))
 de += [feat(g, k="platform") for g in polys(folder("Andenes"))]
 de.append(feat(merge(lines(folder("Predios")), 0.3), k="parcel"))
+# Station lots come as loose edges. Zapopan's is missing one side, closed here with a straight line.
+edges = unary_union([LineString([(round(x, 1), round(y, 1)) for x, y in l]) for l in lines(folder("Predios"))])
+lots = list(polygonize(edges))
+rest = linemerge([g for g in edges.geoms if not any(p.boundary.buffer(0.5).contains(g) for p in lots)])
+if rest.geom_type == "LineString" and len(rest.coords) > 3:
+    lots.append(Polygon(rest.coords))
+print("station lots, ha", [round(p.area / 1e4, 1) for p in lots])
+de += [feat(p, k="lot") for p in lots]
 for n in ("TyC", "ZR", "BdM", "ZICA"):
     de += [feat(g, k="site", site=n) for g in polys(folder(n)) if g.area > 3000]
     de.append(feat(merge([l for l in lines(folder(n)) if len(l) > 1 and LineString(l).length > 5], 0.2), k="yard", site=n))
