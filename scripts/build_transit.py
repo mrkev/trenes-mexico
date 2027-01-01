@@ -130,20 +130,9 @@ for l, n, p in stations:
 dump("transit", feats)
 print(collections.Counter(l[1] for l, _, _ in stations))
 
-# ------------------------------------------------------------------- buses
-buses = []
-for rid, r in routes.items():
-    if mass(r) or not patterns[rid]:
-        continue
-    ends = list(dict.fromkeys(h for h, _ in patterns[rid].values() if h))
-    buses.append(feat(cover(patterns[rid], 25, 6), r=rid, name=(r["route_short_name"] or r["route_long_name"]).strip(),
-                      ends=" – ".join(ends[:2]), city=CITY.get(r["agency_id"], "Guadalajara")))
-dump("buses", buses)
-print(collections.Counter(b["properties"]["city"] for b in buses))
-
 # --------------------------------------------- what is close to each train station
 src = open(os.path.join(ROOT, "packages/site/src/route.ts")).read()
-near = {}
+near, close = {}, set()
 for sid, lon, lat in re.findall(r'\{ id: "([\w-]+)", name: "[^"]+", pk: \d+, lon: ([-\d.]+), lat: ([-\d.]+)', src):
     here = Point(fwd(float(lon), float(lat)))
     lines = {}
@@ -158,8 +147,20 @@ for sid, lon, lat in re.findall(r'\{ id: "([\w-]+)", name: "[^"]+", pk: \d+, lon
             for x in rids:
                 if not mass(routes[x]):
                     found[x] = min(found[x], d)
+    close.update(found)
     near[sid] = dict(lines=[dict(r=r, stop=n, m=round(d / 50) * 50) for r, (d, n) in sorted(lines.items(), key=lambda x: x[1][0])],
                      buses=sorted({routes[x]["route_short_name"].strip() or routes[x]["route_long_name"].strip() for x in found}))
     print(sid, near[sid], min((here.distance(p), n) for n, p, _ in stops))
 assert len(near) == 10
 json.dump({k: v for k, v in near.items() if v["lines"] or v["buses"]}, open(os.path.join(ROOT, "packages/site/src/nearby.json"), "w"), indent=1, ensure_ascii=False)
+
+# -------------------- buses, only the routes that stop close to a train station
+buses = []
+for rid, r in routes.items():
+    if rid not in close:
+        continue
+    ends = list(dict.fromkeys(h for h, _ in patterns[rid].values() if h))
+    buses.append(feat(cover(patterns[rid], 25, 6), r=rid, name=(r["route_short_name"] or r["route_long_name"]).strip(),
+                      ends=" – ".join(ends[:2]), city=CITY.get(r["agency_id"], "Guadalajara")))
+dump("buses", buses)
+print(collections.Counter(b["properties"]["city"] for b in buses))

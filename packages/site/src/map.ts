@@ -171,15 +171,15 @@ export async function createMap(el: HTMLElement, route: Route, onReady: () => vo
     const round = { "line-cap": "round", "line-join": "round" } as const;
     map.addLayer({ id: "bus", type: "line", source: "buses", layout: round, paint: { "line-color": BUS, "line-width": w(8, 0.4, 12, 0.8, 16, 1.8), "line-opacity": 0.55 } });
     // Rail is drawn heavier than bus rapid transit. Where the airport line shares the Periférico
-    // it is shifted sideways by its own width, in pixels, so both show at any zoom.
+    // it is shifted sideways by its own width plus a hairline, in pixels, so both show at any zoom.
     const pair = (...stops: [zoom: number, rail: number, brt: number][]) =>
       w(...(stops.flatMap(([z, rail, brt]) => [z, ["case", ["get", "rail"], rail, brt]]) as number[]));
-    const beside = w(...([[8, 1.1], [12, 2.5], [16, 4.5]].flatMap(([z, px]) => [z, ["case", ["has", "beside"], px, 0]]) as number[]));
-    map.addLayer({ id: "transit-case", type: "line", source: "transit", filter: k("line"), layout: round, paint: { "line-color": "#fff", "line-offset": beside, "line-width": pair([8, 2.5, 2], [12, 6.5, 4.5], [16, 10, 7]) } });
-    map.addLayer({ id: "transit", type: "line", source: "transit", filter: k("line"), layout: round, paint: { "line-color": ["get", "color"], "line-offset": beside, "line-width": pair([8, 1.5, 1.1], [12, 4, 2.5], [16, 7, 4.5]) } });
+    const beside = w(...([[8, 1.8], [12, 2.6], [16, 4]].flatMap(([z, px]) => [z, ["case", ["has", "beside"], px, 0]]) as number[]));
+    map.addLayer({ id: "transit-case", type: "line", source: "transit", filter: k("line"), layout: round, paint: { "line-color": "#fff", "line-offset": beside, "line-width": pair([8, 2.5, 1.6], [12, 6.5, 3.2], [16, 10, 5]) } });
+    map.addLayer({ id: "transit", type: "line", source: "transit", filter: k("line"), layout: round, paint: { "line-color": ["get", "color"], "line-offset": beside, "line-opacity": ["case", ["get", "rail"], 1, 0.7], "line-width": pair([8, 1.5, 0.8], [12, 4, 1.6], [16, 7, 3]) } });
     map.addLayer({ id: "bus-hi-case", type: "line", source: "buses", filter: ["==", ["get", "r"], ""], layout: round, paint: { "line-color": "#fff", "line-width": w(8, 5, 12, 9, 16, 12) } });
     map.addLayer({ id: "bus-hi", type: "line", source: "buses", filter: ["==", ["get", "r"], ""], layout: round, paint: { "line-color": "#2c5f14", "line-width": w(8, 3, 12, 5, 16, 8) } });
-    map.addLayer({ id: "transit-stop", type: "circle", source: "transit", filter: k("stop"), minzoom: 11.5, paint: { "circle-radius": w(11.5, 2, 16, 6), "circle-color": "#fff", "circle-stroke-color": ["get", "color"], "circle-stroke-width": w(11.5, 1.2, 16, 3) } });
+    map.addLayer({ id: "transit-stop", type: "circle", source: "transit", filter: k("stop"), minzoom: 11.5, paint: { "circle-radius": pair([11.5, 2, 1.4], [16, 6, 4.5]), "circle-color": "#fff", "circle-stroke-color": ["get", "color"], "circle-stroke-width": pair([11.5, 1.2, 0.8], [16, 3, 2]) } });
     map.addLayer({ id: "freight", type: "line", source: "ov", filter: k("freight"), paint: { "line-color": "#6b5b45", "line-width": w(7, 1, 14, 2) } });
     map.addLayer({ id: "freight-ties", type: "line", source: "ov", filter: k("freight"), paint: { "line-color": "#6b5b45", "line-width": w(7, 4, 14, 8), "line-dasharray": [0.2, 2] } });
 

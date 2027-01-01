@@ -17,7 +17,7 @@ What is computed here, and approximate:
 - **Track height.** The gradients are added up along the line, then shifted to fit AWS Terrain Tiles by the median difference. Track and ground differ by about 4 m at the median.
 - **Ride times.** Table speeds capped at the 160 km/h operating maximum, 0.5 m/s² acceleration and braking, 90-second stops.
 
-`scripts/build_transit.py` turns Jalisco's official GTFS feed (SETRAN, https://mobilitydatabase.org/feeds/mdb-3632) into the light rail, Mi Macro and bus layers. It covers Guadalajara, Tepatitlán and Zapotlanejo. We found no complete open feed for León, Silao or Irapuato, and the feed's page states no license.
+`scripts/build_transit.py` turns Jalisco's official GTFS feed (SETRAN, https://mobilitydatabase.org/feeds/mdb-3632) into the light rail, Mi Macro and bus layers. It covers Guadalajara, Tepatitlán and Zapotlanejo, and the bus layer keeps only routes that stop within 500 m of a train station. We found no complete open feed for León, Silao or Irapuato, and the feed's page states no license.
 
 Station lots come from the KMZ's `Predios` layer, which doesn't say whether the land has been acquired. Zapopan's outline is missing one side there, so the fill closes it with a straight line.
 
