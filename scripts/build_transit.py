@@ -5,9 +5,9 @@
   .venv/bin/python scripts/build_transit.py gtfs.zip
 
 Source   Secretaría de Transporte del Estado de Jalisco (SETRAN), feed mdb-3632
-Outputs  packages/site/public/data/{transit,buses}.json
+Outputs  packages/site/public/data/{transit,buses}.json and packages/site/src/nearby.json
 """
-import collections, csv, io, json, os, sys, zipfile
+import collections, csv, io, json, os, re, sys, zipfile
 
 from pyproj import Transformer
 from shapely.geometry import LineString, Point, mapping
@@ -34,6 +34,7 @@ MASS = {
 }
 AIRPORT = ("L5", "Mi Macro Aeropuerto", "#1291b8")
 CITY = {"TEP": "Tepatitlán", "ZAP": "Zapotlanejo"}
+RAIL_M, BUS_M = 1200, 500  # "close" to a train station, straight line
 SKIP = {"PV", "PVMT", "LGM"}  # Puerto Vallarta and Lagos de Moreno are not on the line
 
 
@@ -88,20 +89,44 @@ groups = collections.defaultdict(set)
 for rid, r in routes.items():
     if mass(r):
         groups[mass(r)].update(patterns[rid])
-feats = [feat(cover(sids, 60, 3), k="line", r=i, name=n, color=c) for (i, n, c), sids in sorted(groups.items())]
+drawn = {line: cover(sids, 60, 3) for line, sids in sorted(groups.items())}
+feats = []
+for (i, n, c), g in drawn.items():
+    props = dict(k="line", r=i, name=n, color=c, rail=n.startswith("Mi Tren"))
+    if i == "L5":
+        # It runs along the Periférico for 34 km. There it takes that line's exact path, and the
+        # map draws it alongside, so neither hides the other at any zoom.
+        ring = next(h for (j, _, _), h in drawn.items() if j == "MP")
+        shared = []
+        for part in getattr(ring, "geoms", [ring]):
+            both = part.intersection(g.buffer(60))
+            for x in getattr(both, "geoms", [both]):
+                if x.length > 300:
+                    ends = [part.project(Point(x.coords[e])) for e in (0, -1)]
+                    shared.append(x if ends[0] < ends[1] else x.reverse())
+        feats += [feat(x, **props, beside=True) for x in shared]
+        g = g.difference(unary_union(shared).buffer(60, cap_style="flat"))
+        print("shared km", [round(x.length / 1000, 1) for x in shared])
+    feats.append(feat(g, **props))
 
-line_of_trip = {patterns[rid][s][1]: mass(r) for rid, r in routes.items() if mass(r) for s in patterns[rid]}
-at = collections.defaultdict(set)
+patt = {t: (rid, sid) for rid, ps in patterns.items() for sid, (_, t) in ps.items()}
+at = collections.defaultdict(set)  # stop -> routes
 for st in rows("stop_times.txt"):
-    if st["trip_id"] in line_of_trip:
-        at[st["stop_id"]].add(line_of_trip[st["trip_id"]])
+    if st["trip_id"] in patt:
+        at[st["stop_id"]].add(patt[st["trip_id"]][0])
+stops = [(s["stop_name"].strip(), Point(fwd(float(s["stop_lon"]), float(s["stop_lat"]))), at[s["stop_id"]])
+         for s in rows("stops.txt") if s["stop_id"] in at]
 stations = []  # one dot per line and station, though each direction has its own stop
-for s in rows("stops.txt"):
-    for line in at.get(s["stop_id"], ()):
-        p = Point(fwd(float(s["stop_lon"]), float(s["stop_lat"])))
+for name, p, rids in stops:
+    for line in sorted({mass(routes[x]) for x in rids if mass(routes[x])}):
         if not any(l == line and p.distance(q) < 150 for l, _, q in stations):
-            stations.append((line, s["stop_name"].strip(), p))
-feats += [feat(p, k="stop", r=l[0], line=l[1], color=l[2], name=n) for l, n, p in stations]
+            stations.append((line, name, p))
+ring_stops = [q for l, _, q in stations if l[0] == "MP"]
+for l, n, p in stations:
+    if l[0] == "L5" and any(p.distance(q) < 150 for q in ring_stops):
+        continue  # shown by the Periférico dot, which carries both lines
+    both = l[0] == "MP" and any(m[0] == "L5" and p.distance(q) < 150 for m, _, q in stations)
+    feats.append(feat(p, k="stop", r="MP L5" if both else l[0], color="#12352a" if both else l[2], name=n, rail=l[1].startswith("Mi Tren")))
 dump("transit", feats)
 print(collections.Counter(l[1] for l, _, _ in stations))
 
@@ -115,3 +140,26 @@ for rid, r in routes.items():
                       ends=" – ".join(ends[:2]), city=CITY.get(r["agency_id"], "Guadalajara")))
 dump("buses", buses)
 print(collections.Counter(b["properties"]["city"] for b in buses))
+
+# --------------------------------------------- what is close to each train station
+src = open(os.path.join(ROOT, "packages/site/src/route.ts")).read()
+near = {}
+for sid, lon, lat in re.findall(r'\{ id: "([\w-]+)", name: "[^"]+", pk: \d+, lon: ([-\d.]+), lat: ([-\d.]+)', src):
+    here = Point(fwd(float(lon), float(lat)))
+    lines = {}
+    for l, n, p in stations:
+        d = here.distance(p)
+        if d <= RAIL_M and d < lines.get(l[0], (1e9,))[0]:
+            lines[l[0]] = (d, n)
+    found = collections.defaultdict(lambda: 1e9)
+    for _, p, rids in stops:
+        d = here.distance(p)
+        if d <= BUS_M:
+            for x in rids:
+                if not mass(routes[x]):
+                    found[x] = min(found[x], d)
+    near[sid] = dict(lines=[dict(r=r, stop=n, m=round(d / 50) * 50) for r, (d, n) in sorted(lines.items(), key=lambda x: x[1][0])],
+                     buses=sorted({routes[x]["route_short_name"].strip() or routes[x]["route_long_name"].strip() for x in found}))
+    print(sid, near[sid], min((here.distance(p), n) for n, p, _ in stops))
+assert len(near) == 10
+json.dump({k: v for k, v in near.items() if v["lines"] or v["buses"]}, open(os.path.join(ROOT, "packages/site/src/nearby.json"), "w"), indent=1, ensure_ascii=False)

@@ -1,0 +1,114 @@
+{
+ "tepatitlan": {
+  "lines": [],
+  "buses": [
+   "C01",
+   "C02"
+  ]
+ },
+ "zapotlanejo": {
+  "lines": [],
+  "buses": [
+   "SyT-3"
+  ]
+ },
+ "tlaquepaque": {
+  "lines": [
+   {
+    "r": "L3",
+    "stop": "Central de Autobuses",
+    "m": 300
+   }
+  ],
+  "buses": [
+   "C06",
+   "C102",
+   "C105",
+   "C106",
+   "C17",
+   "C19",
+   "C29-V1",
+   "C29-V2",
+   "C30",
+   "C31",
+   "C35",
+   "C41-V1",
+   "C41-V2",
+   "C46-V1",
+   "C46-V2",
+   "C62",
+   "C71",
+   "C75",
+   "C96-V2",
+   "MP-A02",
+   "MP-C03",
+   "R-09",
+   "RNL3",
+   "T04A-1",
+   "T04A-2",
+   "T04B-2",
+   "T04B-3",
+   "T11B-C01",
+   "T13CC0",
+   "T13CC4",
+   "T21-C01"
+  ]
+ },
+ "guadalajara": {
+  "lines": [
+   {
+    "r": "L5",
+    "stop": "Enrique Díaz de León Sur",
+    "m": 150
+   },
+   {
+    "r": "L1",
+    "stop": "Washington",
+    "m": 400
+   },
+   {
+    "r": "MC",
+    "stop": "Ciprés",
+    "m": 1100
+   }
+  ],
+  "buses": [
+   "C111-2",
+   "C125-V1",
+   "C125-V2",
+   "C128",
+   "C128A-V1",
+   "C129",
+   "C130",
+   "LM-V01",
+   "T07",
+   "T07-C01",
+   "T07-C04",
+   "T11B",
+   "T18-1-Lopez",
+   "T18-1-Terranova",
+   "T18-2-Lopez",
+   "T18-2-Terranova"
+  ]
+ },
+ "zapopan": {
+  "lines": [
+   {
+    "r": "L5",
+    "stop": "Vallarta",
+    "m": 500
+   },
+   {
+    "r": "MP",
+    "stop": "Vallarta",
+    "m": 500
+   }
+  ],
+  "buses": [
+   "C01",
+   "C80-V1",
+   "C80-V2",
+   "MP-C02"
+  ]
+ }
+}

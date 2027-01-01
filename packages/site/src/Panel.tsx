@@ -264,7 +264,7 @@ function LayersTab() {
           </li>
         ))}
       </ul>
-      <p className="fine">{t({ es: "El borde oscuro de la línea marca los viaductos. De cerca aparecen las vías, andenes y cambios del plano original. El mapa pega la línea al suelo, también donde irá en viaducto.", en: "Dark edges on the line mark viaducts. Zoom in for the tracks, platforms and switches from the original drawing. The map drapes the line over the ground, even where it will be on a viaduct." })}</p>
+      <p className="fine">{t({ es: "El borde oscuro de la línea marca los viaductos. De cerca aparecen las vías, andenes y cambios del plano original.", en: "Dark edges on the line mark viaducts. Zoom in for the tracks, platforms and switches from the original drawing." })}</p>
     </>
   );
 }

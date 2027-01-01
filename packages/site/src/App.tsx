@@ -3,7 +3,8 @@ import "maplibre-gl/dist/maplibre-gl.css";
 import { Blocks } from "./Blocks.tsx";
 import { BIDS, DOCS, DRIVE, HIGHLIGHTS, OPEN_QUESTIONS, REPO, SOURCES, TIMELINE } from "./content.ts";
 import { pick, useNum, useT, type Lang } from "./i18n.ts";
-import { createMap, type MapApi } from "./map.ts";
+import { createMap, TRANSIT, type MapApi } from "./map.ts";
+import nearby from "./nearby.json";
 import { Panel, RideStrip } from "./Panel.tsx";
 import { Profile } from "./Profile.tsx";
 import { fmtKm, fmtTime, pickRide, Route, STATIONS } from "./route.ts";
@@ -17,6 +18,40 @@ const setLang = (lang: Lang) => {
     // not saved, still applied
   }
 };
+
+type Near = { lines: { r: string; stop: string; m: number }[]; buses: string[] };
+
+/** Local transport within reach of a station. Built by scripts/build_transit.py. */
+function Nearby({ id }: { id: string }) {
+  const t = useT();
+  const num = useNum();
+  const near = (nearby as Record<string, Near>)[id];
+  if (!near) return null;
+  const n = near.buses.length;
+  return (
+    <div className="nearby">
+      {near.lines.length > 0 && (
+        <ul>
+          {near.lines.map((l) => {
+            const line = TRANSIT.find((x) => x.id === l.r)!;
+            return (
+              <li key={l.r}>
+                <i style={{ background: line.color }} />
+                <span><b>{line.name}</b> {t({ es: `a ${num(l.m)} m, parada ${l.stop}`, en: `${num(l.m)} m away, ${l.stop} stop` })}</span>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      {n > 0 && (
+        <details>
+          <summary>{n === 1 ? t({ es: "1 ruta de camión", en: "1 bus route" }) : t({ es: `${n} rutas de camión`, en: `${n} bus routes` })}</summary>
+          {near.buses.join(", ")}
+        </details>
+      )}
+    </div>
+  );
+}
 
 export function App() {
   const t = useT();
@@ -205,6 +240,7 @@ function Loaded({ route }: { route: Route }) {
                   <th scope="row">
                     <button onClick={() => go(s.pk, 14.8)}>{s.name}</button>
                     {s.note && <small>{t(s.note)}</small>}
+                    <Nearby id={s.id} />
                   </th>
                   <td className="n" data-label="km">{fmtKm(s.pk)}</td>
                   <td className="n" data-label={t({ es: "Tiempo*", en: "Time*" })}>{fmtTime(route.rides.out.all.stops[i].arrive)}</td>
@@ -217,6 +253,7 @@ function Loaded({ route }: { route: Route }) {
           </table>
         </div>
         <p className="fine">{t({ es: "* Desde el km 0, a la salida de Irapuato, con todas las paradas. Cálculo de este sitio. La estación de Irapuato pertenece al tramo Querétaro–Irapuato.", en: "* From km 0, just outside Irapuato, calling at every stop. Our own estimate. Irapuato station itself belongs to the Querétaro–Irapuato section." })}</p>
+        <p className="fine">{t({ es: "El transporte cercano viene de los datos de la Secretaría de Transporte de Jalisco. Incluye tren ligero y Mi Macro a menos de 1.2 km en línea recta, y camiones a menos de 500 m. En las estaciones de Guanajuato no lo mostramos porque no encontramos datos abiertos completos.", en: "Nearby transport comes from Jalisco’s transport ministry. It covers light rail and Mi Macro within 1.2 km in a straight line, and buses within 500 m. The Guanajuato stations show none because we found no complete open data there." })}</p>
       </section>
 
       <section id="senales">

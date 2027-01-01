@@ -169,9 +169,14 @@ export async function createMap(el: HTMLElement, route: Route, onReady: () => vo
 
     // Local public transport, below the train so the line stays on top.
     const round = { "line-cap": "round", "line-join": "round" } as const;
-    map.addLayer({ id: "bus", type: "line", source: "buses", layout: round, paint: { "line-color": BUS, "line-width": w(8, 0.5, 12, 1.2, 16, 3), "line-opacity": 0.55 } });
-    map.addLayer({ id: "transit-case", type: "line", source: "transit", filter: k("line"), layout: round, paint: { "line-color": "#fff", "line-width": w(8, 2.5, 12, 6.5, 16, 10) } });
-    map.addLayer({ id: "transit", type: "line", source: "transit", filter: k("line"), layout: round, paint: { "line-color": ["get", "color"], "line-width": w(8, 1.5, 12, 4, 16, 7) } });
+    map.addLayer({ id: "bus", type: "line", source: "buses", layout: round, paint: { "line-color": BUS, "line-width": w(8, 0.4, 12, 0.8, 16, 1.8), "line-opacity": 0.55 } });
+    // Rail is drawn heavier than bus rapid transit. Where the airport line shares the Periférico
+    // it is shifted sideways by its own width, in pixels, so both show at any zoom.
+    const pair = (...stops: [zoom: number, rail: number, brt: number][]) =>
+      w(...(stops.flatMap(([z, rail, brt]) => [z, ["case", ["get", "rail"], rail, brt]]) as number[]));
+    const beside = w(...([[8, 1.1], [12, 2.5], [16, 4.5]].flatMap(([z, px]) => [z, ["case", ["has", "beside"], px, 0]]) as number[]));
+    map.addLayer({ id: "transit-case", type: "line", source: "transit", filter: k("line"), layout: round, paint: { "line-color": "#fff", "line-offset": beside, "line-width": pair([8, 2.5, 2], [12, 6.5, 4.5], [16, 10, 7]) } });
+    map.addLayer({ id: "transit", type: "line", source: "transit", filter: k("line"), layout: round, paint: { "line-color": ["get", "color"], "line-offset": beside, "line-width": pair([8, 1.5, 1.1], [12, 4, 2.5], [16, 7, 4.5]) } });
     map.addLayer({ id: "bus-hi-case", type: "line", source: "buses", filter: ["==", ["get", "r"], ""], layout: round, paint: { "line-color": "#fff", "line-width": w(8, 5, 12, 9, 16, 12) } });
     map.addLayer({ id: "bus-hi", type: "line", source: "buses", filter: ["==", ["get", "r"], ""], layout: round, paint: { "line-color": "#2c5f14", "line-width": w(8, 3, 12, 5, 16, 8) } });
     map.addLayer({ id: "transit-stop", type: "circle", source: "transit", filter: k("stop"), minzoom: 11.5, paint: { "circle-radius": w(11.5, 2, 16, 6), "circle-color": "#fff", "circle-stroke-color": ["get", "color"], "circle-stroke-width": w(11.5, 1.2, 16, 3) } });
@@ -195,7 +200,7 @@ export async function createMap(el: HTMLElement, route: Route, onReady: () => vo
 
     map.addLayer({ id: "pk", type: "circle", source: "ov", filter: k("pk"), minzoom: 9, paint: { "circle-radius": 3, "circle-color": "#fff", "circle-stroke-color": "#12352a", "circle-stroke-width": 1.5 } });
     if (glyphs) {
-      map.addLayer({ id: "transit-label", type: "symbol", source: "transit", filter: k("line"), minzoom: 10, layout: { "symbol-placement": "line", "symbol-spacing": 320, "text-field": ["match", ["get", "r"], ...TRANSIT.flatMap((l) => [l.id, l.short]), ""] as unknown as maplibregl.ExpressionSpecification, "text-font": ["Noto Sans Bold"], "text-size": 12 }, paint: { "text-color": ["get", "color"], "text-halo-color": "#fff", "text-halo-width": 2 } });
+      map.addLayer({ id: "transit-label", type: "symbol", source: "transit", filter: k("line"), minzoom: 10, layout: { "symbol-placement": "line", "symbol-spacing": 320, "text-field": ["match", ["get", "r"], ...TRANSIT.flatMap((l) => [l.id, l.short]), ""] as unknown as maplibregl.ExpressionSpecification, "text-font": ["Noto Sans Bold"], "text-size": 12, "text-offset": ["case", ["has", "beside"], ["literal", [0, 1]], ["==", ["get", "r"], "MP"], ["literal", [0, -1]], ["literal", [0, 0]]] }, paint: { "text-color": ["get", "color"], "text-halo-color": "#fff", "text-halo-width": 2 } });
       map.addLayer({ id: "transit-stop-label", type: "symbol", source: "transit", filter: k("stop"), minzoom: 13.5, layout: { "text-field": ["get", "name"], "text-font": ["Noto Sans Regular"], "text-size": 12, "text-anchor": "left", "text-offset": [0.8, 0], "text-optional": true }, paint: { "text-color": "#12352a", "text-halo-color": "#fff", "text-halo-width": 1.6 } });
       map.addLayer({ id: "pk-label", type: "symbol", source: "ov", filter: ["all", k("pk"), ["any", ["get", "major"], [">=", ["zoom"], 10]]] as unknown as maplibregl.FilterSpecification, layout: { "text-field": ["concat", "km ", ["to-string", ["get", "km"]]], "text-font": ["Noto Sans Bold"], "text-size": 11, "text-offset": [0, 1.3] }, paint: { "text-color": "#12352a", "text-halo-color": "#fff", "text-halo-width": 1.6 } });
       map.addLayer({ id: "muni-label", type: "symbol", source: "ov", filter: k("muni"), layout: { "text-field": ["get", "name"], "text-font": ["Noto Sans Regular"], "text-size": 12 }, paint: { "text-color": "#3b4a5c", "text-halo-color": "#fff", "text-halo-width": 1.6 } });
@@ -267,7 +272,7 @@ export async function createMap(el: HTMLElement, route: Route, onReady: () => vo
       ul.append(li);
     };
     for (const l of TRANSIT) {
-      if (!near.some((f) => f.source === "transit" && f.properties.r === l.id)) continue;
+      if (!near.some((f) => f.source === "transit" && String(f.properties.r).split(" ").includes(l.id))) continue;
       const row = document.createElement("span");
       const dot = document.createElement("i");
       dot.style.background = l.color;
