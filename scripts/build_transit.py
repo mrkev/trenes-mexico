@@ -132,7 +132,7 @@ print(collections.Counter(l[1] for l, _, _ in stations))
 
 # --------------------------------------------- what is close to each train station
 src = open(os.path.join(ROOT, "packages/site/src/route.ts")).read()
-near, close = {}, set()
+near, close, reach = {}, set(), []
 for sid, lon, lat in re.findall(r'\{ id: "([\w-]+)", name: "[^"]+", pk: \d+, lon: ([-\d.]+), lat: ([-\d.]+)', src):
     here = Point(fwd(float(lon), float(lat)))
     lines = {}
@@ -141,13 +141,23 @@ for sid, lon, lat in re.findall(r'\{ id: "([\w-]+)", name: "[^"]+", pk: \d+, lon
         if d <= RAIL_M and d < lines.get(l[0], (1e9,))[0]:
             lines[l[0]] = (d, n)
     found = collections.defaultdict(lambda: 1e9)
-    for _, p, rids in stops:
+    dots = []  # [point, name, routes], with the feed's duplicate stops joined
+    for n, p, rids in stops:
         d = here.distance(p)
         if d <= BUS_M:
+            buses_here = {x for x in rids if not mass(routes[x])}
+            twin = next((q for q in dots if q[0].distance(p) < 20), None)
+            if twin:
+                twin[2].update(buses_here)
+            elif buses_here:
+                dots.append([p, n, buses_here])
             for x in rids:
                 if not mass(routes[x]):
                     found[x] = min(found[x], d)
     close.update(found)
+    if dots:
+        reach.append(feat(LineString(here.buffer(BUS_M, 24).exterior), k="reach"))
+    reach += [feat(p, k="stop", name=n, routes="|".join(sorted(x)), station=sid, m=round(here.distance(p) / 10) * 10) for p, n, x in dots]
     near[sid] = dict(lines=[dict(r=r, stop=n, m=round(d / 50) * 50) for r, (d, n) in sorted(lines.items(), key=lambda x: x[1][0])],
                      buses=sorted({routes[x]["route_short_name"].strip() or routes[x]["route_long_name"].strip() for x in found}))
     print(sid, near[sid], min((here.distance(p), n) for n, p, _ in stops))
@@ -155,12 +165,12 @@ assert len(near) == 10
 json.dump({k: v for k, v in near.items() if v["lines"] or v["buses"]}, open(os.path.join(ROOT, "packages/site/src/nearby.json"), "w"), indent=1, ensure_ascii=False)
 
 # -------------------- buses, only the routes that stop close to a train station
-buses = []
+buses = list(reach)
 for rid, r in routes.items():
     if rid not in close:
         continue
     ends = list(dict.fromkeys(h for h, _ in patterns[rid].values() if h))
-    buses.append(feat(cover(patterns[rid], 25, 6), r=rid, name=(r["route_short_name"] or r["route_long_name"]).strip(),
+    buses.append(feat(cover(patterns[rid], 25, 6), k="route", r=rid, name=(r["route_short_name"] or r["route_long_name"]).strip(),
                       ends=" – ".join(ends[:2]), city=CITY.get(r["agency_id"], "Guadalajara")))
 dump("buses", buses)
-print(collections.Counter(b["properties"]["city"] for b in buses))
+print(collections.Counter(b["properties"].get("city", b["properties"]["k"]) for b in buses))

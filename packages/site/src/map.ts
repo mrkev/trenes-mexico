@@ -43,7 +43,7 @@ const VISIBLE: Record<LayerId, string[]> = {
   speed: ["speed"],
   stations: ["lot", "lot-line"],
   transit: ["transit-case", "transit", "transit-stop", "transit-label", "transit-stop-label"],
-  buses: ["bus", "bus-hi-case", "bus-hi"],
+  buses: ["bus", "bus-hi-case", "bus-hi", "reach", "bus-stop", "bus-stop-label"],
   sites: ["yard", "site"],
   munis: ["muni-line", "muni-label"],
   freight: ["freight", "freight-ties"],
@@ -169,7 +169,7 @@ export async function createMap(el: HTMLElement, route: Route, onReady: () => vo
 
     // Local public transport, below the train so the line stays on top.
     const round = { "line-cap": "round", "line-join": "round" } as const;
-    map.addLayer({ id: "bus", type: "line", source: "buses", layout: round, paint: { "line-color": BUS, "line-width": w(8, 0.4, 12, 0.8, 16, 1.8), "line-opacity": 0.55 } });
+    map.addLayer({ id: "bus", type: "line", source: "buses", filter: k("route"), layout: round, paint: { "line-color": BUS, "line-width": w(8, 0.4, 12, 0.8, 16, 1.8), "line-opacity": 0.55 } });
     // Rail is drawn heavier than bus rapid transit. Where the airport line shares the Periférico
     // it is shifted sideways by its own width plus a hairline, in pixels, so both show at any zoom.
     const pair = (...stops: [zoom: number, rail: number, brt: number][]) =>
@@ -179,6 +179,9 @@ export async function createMap(el: HTMLElement, route: Route, onReady: () => vo
     map.addLayer({ id: "transit", type: "line", source: "transit", filter: k("line"), layout: round, paint: { "line-color": ["get", "color"], "line-offset": beside, "line-opacity": ["case", ["get", "rail"], 1, 0.7], "line-width": pair([8, 1.5, 0.8], [12, 4, 1.6], [16, 7, 3]) } });
     map.addLayer({ id: "bus-hi-case", type: "line", source: "buses", filter: ["==", ["get", "r"], ""], layout: round, paint: { "line-color": "#fff", "line-width": w(8, 5, 12, 9, 16, 12) } });
     map.addLayer({ id: "bus-hi", type: "line", source: "buses", filter: ["==", ["get", "r"], ""], layout: round, paint: { "line-color": "#2c5f14", "line-width": w(8, 3, 12, 5, 16, 8) } });
+    // Bus stops within 500 m of a train station, and the circle that says so.
+    map.addLayer({ id: "reach", type: "line", source: "buses", filter: k("reach"), minzoom: 11.5, paint: { "line-color": "#2c5f14", "line-width": 1.4, "line-dasharray": [3, 3], "line-opacity": 0.7 } });
+    map.addLayer({ id: "bus-stop", type: "circle", source: "buses", filter: k("stop"), minzoom: 13, paint: { "circle-radius": w(13, 1.8, 16, 4.5), "circle-color": "#fff", "circle-stroke-color": "#2c5f14", "circle-stroke-width": w(13, 1, 16, 2) } });
     map.addLayer({ id: "transit-stop", type: "circle", source: "transit", filter: k("stop"), minzoom: 11.5, paint: { "circle-radius": pair([11.5, 2, 1.4], [16, 6, 4.5]), "circle-color": "#fff", "circle-stroke-color": ["get", "color"], "circle-stroke-width": pair([11.5, 1.2, 0.8], [16, 3, 2]) } });
     map.addLayer({ id: "freight", type: "line", source: "ov", filter: k("freight"), paint: { "line-color": "#6b5b45", "line-width": w(7, 1, 14, 2) } });
     map.addLayer({ id: "freight-ties", type: "line", source: "ov", filter: k("freight"), paint: { "line-color": "#6b5b45", "line-width": w(7, 4, 14, 8), "line-dasharray": [0.2, 2] } });
@@ -205,6 +208,7 @@ export async function createMap(el: HTMLElement, route: Route, onReady: () => vo
       map.addLayer({ id: "pk-label", type: "symbol", source: "ov", filter: ["all", k("pk"), ["any", ["get", "major"], [">=", ["zoom"], 10]]] as unknown as maplibregl.FilterSpecification, layout: { "text-field": ["concat", "km ", ["to-string", ["get", "km"]]], "text-font": ["Noto Sans Bold"], "text-size": 11, "text-offset": [0, 1.3] }, paint: { "text-color": "#12352a", "text-halo-color": "#fff", "text-halo-width": 1.6 } });
       map.addLayer({ id: "muni-label", type: "symbol", source: "ov", filter: k("muni"), layout: { "text-field": ["get", "name"], "text-font": ["Noto Sans Regular"], "text-size": 12 }, paint: { "text-color": "#3b4a5c", "text-halo-color": "#fff", "text-halo-width": 1.6 } });
     }
+    if (glyphs) map.addLayer({ id: "bus-stop-label", type: "symbol", source: "buses", filter: k("stop"), minzoom: 15.5, layout: { "text-field": ["get", "name"], "text-font": ["Noto Sans Regular"], "text-size": 11, "text-anchor": "left", "text-offset": [0.8, 0], "text-max-width": 9 }, paint: { "text-color": "#2c5f14", "text-halo-color": "#fff", "text-halo-width": 1.6 } });
     map.addLayer({ id: "crossings", type: "circle", source: "extra", filter: ["in", ["get", "k"], ["literal", ["psv", "pve"]]], paint: { "circle-radius": w(6, 3, 12, 7), "circle-color": ["match", ["get", "k"], "psv", "#ffcf00", "#fff"], "circle-stroke-color": "#12352a", "circle-stroke-width": 1.5 } });
 
     map.addLayer({ id: "spot-line", type: "line", source: "spot", filter: ["==", ["geometry-type"], "LineString"], paint: { "line-color": "#12352a", "line-width": 2, "line-dasharray": [2, 1.5] } });
@@ -222,7 +226,7 @@ export async function createMap(el: HTMLElement, route: Route, onReady: () => vo
       if (hit.length) return seek(route, route.nearest(e.lngLat.lng, e.lngLat.lat).pk);
       showLines(e);
     });
-    for (const l of ["bus", "transit", "transit-stop"]) {
+    for (const l of ["bus", "bus-stop", "transit", "transit-stop"]) {
       map.on("mousemove", l, () => (map.getCanvas().style.cursor = "pointer"));
       map.on("mouseleave", l, () => (map.getCanvas().style.cursor = ""));
     }
@@ -233,13 +237,17 @@ export async function createMap(el: HTMLElement, route: Route, onReady: () => vo
 
   // ---- local public transport
   const fetched = new Set<string>();
+  type Bus = { r: string; name: string; ends: string };
+  const busRoutes = new Map<string, Bus>();
   function load(id: "transit" | "buses") {
     if (fetched.has(id)) return;
     fetched.add(id);
     fetch(`data/${id}.json`)
       .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
       .then((d: FC) => {
-        if (!dead) src(id)?.setData(d);
+        if (dead) return;
+        src(id)?.setData(d);
+        if (id === "buses") for (const f of d.features) if (f.properties?.k === "route") busRoutes.set(f.properties.r, f.properties as Bus);
       })
       // Switching the layer off and on tries again.
       .catch(() => fetched.delete(id));
@@ -252,20 +260,28 @@ export async function createMap(el: HTMLElement, route: Route, onReady: () => vo
   /** Lists the lines that pass by a point. Picking a bus route draws all of it. */
   function showLines(e: maplibregl.MapMouseEvent) {
     const r = touch ? 12 : 6;
-    const near = map.queryRenderedFeatures([[e.point.x - r, e.point.y - r], [e.point.x + r, e.point.y + r]], { layers: ["transit-stop", "transit", "bus"] });
+    const near = map.queryRenderedFeatures([[e.point.x - r, e.point.y - r], [e.point.x + r, e.point.y + r]], { layers: ["transit-stop", "transit", "bus-stop", "bus"] });
     linesPopup?.remove();
     if (!near.length) return;
     const lang = get().lang;
     const box = document.createElement("div");
     box.className = "lines";
-    const stop = near.find((f) => f.properties.k === "stop");
+    // A train or bus stop under the finger wins. For a bus stop, list only what stops there.
+    const stop = near.find((f) => f.layer.id === "transit-stop") ?? near.find((f) => f.layer.id === "bus-stop");
+    const busStop = stop?.layer.id === "bus-stop" ? stop : undefined;
     if (stop) {
       const h = document.createElement("strong");
       h.textContent = stop.properties.name;
       box.append(h);
     }
+    if (busStop) {
+      const p = document.createElement("p");
+      const station = STATIONS.find((x) => x.id === busStop.properties.station)?.name;
+      const m = busStop.properties.m;
+      p.textContent = pick({ es: `Parada a ${m} m de la estación ${station}, en línea recta.`, en: `Stop ${m} m from ${station} station, in a straight line.` }, lang);
+      box.append(p);
+    }
     const ul = document.createElement("ul");
-    const seen = new Set<string>();
     const add = (el: HTMLElement) => {
       const li = document.createElement("li");
       li.append(el);
@@ -279,19 +295,20 @@ export async function createMap(el: HTMLElement, route: Route, onReady: () => vo
       row.append(dot, l.name);
       add(row);
     }
-    const buses = near.filter((f) => f.source === "buses" && !seen.has(f.properties.r) && seen.add(f.properties.r));
-    buses.sort((a, b) => String(a.properties.name).localeCompare(String(b.properties.name), "es", { numeric: true }));
+    const ids = busStop ? String(busStop.properties.routes).split("|") : near.filter((f) => f.layer.id === "bus").map((f) => String(f.properties.r));
+    const buses = [...new Set(ids)].flatMap((id) => busRoutes.get(id) ?? []);
+    buses.sort((a, b) => a.name.localeCompare(b.name, "es", { numeric: true }));
     for (const f of buses) {
       const b = document.createElement("button");
       const name = document.createElement("b");
-      name.textContent = f.properties.name;
-      b.append(name, ` ${f.properties.ends}`);
+      name.textContent = f.name;
+      b.append(name, ` ${f.ends}`);
       b.setAttribute("aria-pressed", "false");
       b.addEventListener("click", () => {
         const on = b.getAttribute("aria-pressed") !== "true";
         ul.querySelectorAll("button").forEach((x) => x.setAttribute("aria-pressed", "false"));
         b.setAttribute("aria-pressed", String(on));
-        highlight(on ? f.properties.r : "");
+        highlight(on ? f.r : "");
       });
       add(b);
     }
@@ -299,9 +316,9 @@ export async function createMap(el: HTMLElement, route: Route, onReady: () => vo
     if (buses.length > 1) {
       const p = document.createElement("p");
       p.textContent = pick({ es: "Elige una ruta para verla completa.", en: "Pick a route to see all of it." }, lang);
-      box.prepend(p);
+      ul.before(p);
     }
-    linesPopup = new maplibregl.Popup({ maxWidth: "290px" }).setLngLat(e.lngLat).setDOMContent(box).addTo(map);
+    linesPopup = new maplibregl.Popup({ maxWidth: "290px", focusAfterOpen: false }).setLngLat(e.lngLat).setDOMContent(box).addTo(map);
     linesPopup.on("close", () => highlight(""));
     if (buses.length === 1) ul.querySelector("button")?.click();
   }
